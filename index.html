@@ -308,6 +308,7 @@ body.home #main{background:#fff}
 #badge{display:none!important}
 .ged-hint.bad{color:#9c1f1f;font-weight:600}
 .ged .wl.neg rect{fill:#fde8e8;stroke:#c22}.ged .wl.neg text{fill:#c22}
+.ffst{display:flex;flex-direction:column;gap:6px}.ffst>div+div{border-top:1px dashed var(--line);padding-top:8px}.ffst .t{font-size:15px;color:var(--muted);text-align:center;font-weight:600}
 </style>
 </head>
 <body>
@@ -489,7 +490,7 @@ function drawGraph({ nodes, edges, w = 620, h = 330, r = R }) {
       const mx = (a.x + b.x) / 2 - uy * bend, my = (a.y + b.y) / 2 + ux * bend;
       const a1 = Math.atan2(my - a.y, mx - a.x), a2 = Math.atan2(my - b.y, mx - b.x);
       d = `M${(a.x + Math.cos(a1) * ra).toFixed(1)},${(a.y + Math.sin(a1) * ra).toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${(b.x + Math.cos(a2) * (rb + gap)).toFixed(1)},${(b.y + Math.sin(a2) * (rb + gap)).toFixed(1)}`;
-      lx = (a.x + 2 * mx + b.x) / 4; ly = (a.y + 2 * my + b.y) / 4;
+      const sg = Math.sign(bend) * 9; lx = (a.x + 2 * mx + b.x) / 4 - uy * sg; ly = (a.y + 2 * my + b.y) / 4 + ux * sg;
     }
     s += `<g class="eg ${cls}" data-k="e:${esc(e.key || (e.u + ">" + e.v + (bend ? "~" + bend : "")))}"><path d="${d}" ${marker}/>`;
     if (e.label !== undefined && e.label !== null && e.label !== "") {
@@ -1757,7 +1758,7 @@ function avoidBend(pos, u, v, nodes) {
 }
 function gDraw(g, pos, nodeCls = {}, edgeCls = {}, { directed = false, sub = {}, edgeLabel = null } = {}) {
   const nodes = g.nodes.map(id => ({ id, x: pos[id].x, y: pos[id].y, cls: nodeCls[id] || "", sub: sub[id] }));
-  const edges = g.edges.map(e => ({ u: e.u, v: e.v, dir: directed, bend: directed && g.edges.some(f => f.u === e.v && f.v === e.u) ? 22 : avoidBend(pos, e.u, e.v, g.nodes), cls: edgeCls[edgeKey(e.u, e.v, directed)] || "", label: edgeLabel ? edgeLabel(e) : (e.w !== null ? e.w : "") }));
+  const edges = g.edges.map(e => ({ u: e.u, v: e.v, dir: directed, bend: directed && g.edges.some(f => f.u === e.v && f.v === e.u) ? 40 : avoidBend(pos, e.u, e.v, g.nodes), cls: edgeCls[edgeKey(e.u, e.v, directed)] || "", label: edgeLabel ? edgeLabel(e) : (e.w !== null ? e.w : "") }));
   return drawGraph({ nodes, edges, h: 340 });
 }
 
@@ -2116,19 +2117,19 @@ algo({
   render(st) {
     const P = (u, v) => st.path && st.path.some((x, k) => x === u && st.path[k + 1] === v);
     const nodeCls = v => st.cut ? (st.cut.S.includes(v) ? "S" : "T") : (v === st.s || v === st.t ? "cmp" : "");
-    const w = 330, sc = w / 620;
-    const pos = {}; for (const k in st.pos) pos[k] = { x: 14 + st.pos[k].x * sc * 0.95, y: st.pos[k].y * 0.92 + 10 };
-    const left = drawGraph({ w, h: 330, r: 17,
+    const w = 620, H = 300;
+    const pos = {}; for (const k in st.pos) pos[k] = { x: st.pos[k].x, y: st.pos[k].y * 0.84 + 12 };
+    const left = drawGraph({ w, h: H, r: 19,
       nodes: st.g.nodes.map(v => ({ id: v, x: pos[v].x, y: pos[v].y, cls: nodeCls(v) })),
-      edges: st.g.edges.map(e => ({ u: e.u, v: e.v, dir: true, bend: st.g.edges.some(f => f.u === e.v && f.v === e.u) ? 22 : 0, label: `${st.f[e.u + ">" + e.v]}/${e.w}`, cls: st.cut && st.cut.edges.includes(e.u + ">" + e.v) ? "cut" : (st.f[e.u + ">" + e.v] > 0 ? "flow" : "") })) });
+      edges: st.g.edges.map(e => ({ u: e.u, v: e.v, dir: true, bend: st.g.edges.some(f => f.u === e.v && f.v === e.u) ? 36 : 0, label: `${st.f[e.u + ">" + e.v]}/${e.w}`, cls: st.cut && st.cut.edges.includes(e.u + ">" + e.v) ? "cut" : (st.f[e.u + ">" + e.v] > 0 ? "flow" : "") })) });
     let right = `<div style="color:var(--muted);text-align:center;padding:40px 0">—</div>`;
     if (st.R) {
       const has = (u, v) => st.R.some(e => e.u === u && e.v === v);
-      right = drawGraph({ w, h: 330, r: 17,
+      right = drawGraph({ w, h: H, r: 19,
         nodes: st.g.nodes.map(v => ({ id: v, x: pos[v].x, y: pos[v].y, cls: st.path && st.path.includes(v) ? "sel" : nodeCls(v) })),
-        edges: st.R.map(e => ({ u: e.u, v: e.v, dir: true, label: e.r, bend: has(e.v, e.u) ? 22 : 0, cls: P(e.u, e.v) ? "path" : "" })) });
+        edges: st.R.map(e => ({ u: e.u, v: e.v, dir: true, label: e.r, bend: has(e.v, e.u) ? 36 : 0, cls: P(e.u, e.v) ? "path" : "" })) });
     }
-    return `<div class="two"><div><div class="t">G – זרימה/קיבולת</div>${left}</div><div><div class="t">Gf – הרשת השיורית</div>${right}</div></div>`;
+    return `<div class="ffst"><div><div class="t">G: על כל קשת כתוב זרימה/קיבולת</div>${left}</div><div><div class="t">Gf: הרשת השיורית (כמה עוד אפשר להזרים)</div>${right}</div></div>`;
   },
 });
 /* ---------- 11: Vertex cover -> SAT ---------- */
