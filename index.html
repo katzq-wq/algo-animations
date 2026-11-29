@@ -752,26 +752,28 @@ function stop() { clearTimeout(timer); timer = null; const p = $("playIcon"); if
 /* ================== search (free, runs in the page) ================== */
 const HE_PREFIX = /^(ו|ה|ב|ל|מ|ש|כ|וה|וב|ול|ומ|שה|שב|של|בה|לה|מה|כש)(?=[֐-׿]{3,})/;
 const FINALS = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
-function toks(s) {
-  return String(s).toLowerCase().replace(/<[^>]+>/g, " ").replace(/[ךםןףץ]/g, ch => FINALS[ch]).split(/[^a-z0-9֐-׿]+/).filter(t => t.length > 1).map(t => t.replace(HE_PREFIX, ""));
+function rawToks(s) { return String(s).toLowerCase().replace(/<[^>]+>/g, " ").replace(/[ךםןףץ]/g, ch => FINALS[ch]).split(/[^a-z0-9֐-׿]+/).filter(Boolean); }
+function toks(s, min = 2) {
+  return rawToks(s).filter(t => t.length >= min).map(t => t.length > 1 ? t.replace(HE_PREFIX, "") : t);
 }
 let INDEX = null;
 function buildIndex() {
   INDEX = [];
   for (const a of ALGOS) {
     const t = TOPICS.find(t => t.num === a.topic);
-    INDEX.push({ kind: "a", id: a.id, title: a.name, sub: `נושא ${t.num} · ${t.name}`, T: toks(a.name + " " + (a.kw || "")), B: toks((a.tag || "") + " " + a.intro + " " + t.name) });
+    INDEX.push({ kind: "a", id: a.id, title: a.name, R: rawToks(a.name + " " + (a.kw || "")), sub: `נושא ${t.num} · ${t.name}`, T: toks(a.name + " " + (a.kw || "")), B: toks((a.tag || "") + " " + a.intro + " " + t.name) });
   }
   for (const [lec, from, to, title] of (typeof SLIDES !== "undefined" ? SLIDES : [])) {
     const t = TOPICS.find(t => +t.num === lec);
-    INDEX.push({ kind: "s", lec, title, sub: `הרצאה ${lec} · ${from === to ? "שקף " + from : `שקפים ${from}–${to}`}`, T: toks(title), B: toks(t ? t.name : ""), topic: t && t.num });
+    INDEX.push({ kind: "s", lec, title, R: rawToks(title), sub: `הרצאה ${lec} · ${from === to ? "שקף " + from : `שקפים ${from}–${to}`}`, T: toks(title), B: toks(t ? t.name : ""), topic: t && t.num });
   }
 }
 function search(q) {
   if (!INDEX) buildIndex();
-  const qt = toks(q); if (!qt.length) return [];
+  const qt = toks(q, 1); if (!qt.length) return [];
   const hit = (arr, w) => arr.some(x => x.startsWith(w) || (w.length > 3 && x.includes(w)));
-  return INDEX.map(it => { let s = 0; for (const w of qt) { if (hit(it.T, w)) s += 3; else if (hit(it.B, w)) s += 1; } return { it, s: s + (it.kind === "a" ? 0.5 : 0) }; })
+  /* a single letter only matches the start of a word in the title */
+  return INDEX.map(it => { let s = 0; for (const w of qt) { if (w.length === 1) { if (hit(it.N || (it.N = rawToks(it.title)), w)) s += 4; else if (hit(it.R, w) || hit(it.T, w)) s += 3; } else if (hit(it.T, w) || hit(it.R, w)) s += 3; else if (hit(it.B, w)) s += 1; } return { it, s: s + (it.kind === "a" ? 0.5 : 0) }; })
     .filter(r => r.s >= Math.max(1, qt.length * 0.9)).sort((a, b) => b.s - a.s);
 }
 function renderResults() {
