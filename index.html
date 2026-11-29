@@ -306,6 +306,8 @@ body.home #main{background:#fff}
 .ged-msg{font-size:15px;fill:var(--muted);text-anchor:middle;font-family:"Noto Sans Hebrew",sans-serif}
 .ged-in{position:absolute;width:64px;height:34px;text-align:center;font:700 15px "IBM Plex Mono",monospace;border:2px solid var(--wine);border-radius:6px;direction:ltr;background:#fff}
 #badge{display:none!important}
+.ged-hint.bad{color:#9c1f1f;font-weight:600}
+.ged .wl.neg rect{fill:#fde8e8;stroke:#c22}.ged .wl.neg text{fill:#c22}
 </style>
 </head>
 <body>
@@ -850,6 +852,7 @@ function mountEditor(a) {
     GPOS[a.id] = {}; for (const n of G.nodes) GPOS[a.id][n] = { x: P[n].x, y: P[n].y };
     ["s", "t"].forEach(k => { const el = $("in_" + k); if (el && !G.nodes.includes(el.value.trim()) && G.nodes.length) el.value = k === "s" ? G.nodes[0] : G.nodes[G.nodes.length - 1]; });
     run(); draw();
+    const er = $("err"); if (er && er.textContent) { hint.innerHTML = er.innerHTML; hint.classList.add("bad"); } else hint.classList.remove("bad");
   };
   const pt = ev => { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); return { x: Math.max(RR + 4, Math.min(W - RR - 4, p.x)), y: Math.max(RR + 4, Math.min(H - RR - 4, p.y)) }; };
   const geom = e => {
@@ -866,7 +869,7 @@ function mountEditor(a) {
     G.edges.forEach((e, i) => {
       const g = geom(e);
       s += `<g class="ge" data-e="${i}"><path class="hit" d="${g.d}"/><path class="ln" d="${g.d}" ${opt.directed ? `marker-end="url(#gedA)"` : ""}/>`;
-      if (opt.weighted) { const t = String(e.w), tw = t.length * 8 + 16; s += `<g class="wl" data-w="${i}" transform="translate(${g.lx},${g.ly})"><rect x="${-tw / 2}" y="-12" width="${tw}" height="24" rx="12"/><text y="1">${esc(t)}</text></g>`; }
+      if (opt.weighted) { const t = String(e.w), tw = t.length * 8 + 16; s += `<g class="wl${e.w < 0 ? " neg" : ""}" data-w="${i}" transform="translate(${g.lx},${g.ly})"><rect x="${-tw / 2}" y="-12" width="${tw}" height="24" rx="12"/><text y="1">${esc(t)}</text></g>`; }
       s += `</g>`;
     });
     G.nodes.forEach(n => { s += `<g class="gn${sel === n ? " sel" : ""}" data-n="${esc(n)}" transform="translate(${P[n].x},${P[n].y})"><circle r="${RR}"/><text y="1">${esc(n)}</text></g>`; });
@@ -889,14 +892,16 @@ function mountEditor(a) {
   function editW(i) {
     const e = G.edges[i], g = geom(e), r = svg.getBoundingClientRect(), k = r.width / W;
     editing?.remove();
-    const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.className = "ged-in"; inp.value = e.w;
+    const inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.className = "ged-in"; inp.value = e.w;
     inp.setAttribute("aria-label", `המשקל של ${e.u}${opt.directed ? "→" : "–"}${e.v}`);
     inp.style.left = (g.lx * k - 32) + "px"; inp.style.top = (g.ly * k - 17 + 2) + "px";
     wrap.appendChild(inp); editing = inp; inp.focus(); inp.select();
     hint.textContent = "כותבים משקל חדש ולוחצים Enter.";
     let done = false;
     const commit = ok => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); editing = null;
-      if (ok && /^\d+(\.\d+)?$/.test(v)) { e.w = Number(v); save(); } else draw(); hint.textContent = HINT[mode]; };
+      hint.textContent = HINT[mode]; hint.classList.remove("bad");
+      if (ok && /^-?\d+(\.\d+)?$/.test(v)) { e.w = Number(v); save(); }
+      else { if (ok && v) { hint.textContent = `"${v}" הוא לא מספר. המשקל לא השתנה.`; hint.classList.add("bad"); } draw(); } };
     inp.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Enter") commit(true); if (ev.key === "Escape") commit(false); });
     inp.addEventListener("blur", () => commit(true));
   }
@@ -905,6 +910,7 @@ function mountEditor(a) {
     const n = ev.target.closest(".gn"), w = ev.target.closest(".wl"), ed = ev.target.closest(".ge");
     if (n) {
       const id = n.dataset.n;
+      hint.classList.remove("bad");
       if (mode === "del") return delNode(id);
       if (mode !== "add") return;
       drag = { id, start: pt(ev), moved: false }; svg.setPointerCapture(ev.pointerId); return;
