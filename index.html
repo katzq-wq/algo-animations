@@ -780,8 +780,8 @@ function search(q) {
 function renderResults() {
   const q = $("q").value.trim(), box = $("results");
   if (!q) { box.innerHTML = ""; return; }
-  const r = search(q), A = r.filter(x => x.it.kind === "a").slice(0, 6), S = r.filter(x => x.it.kind === "s").slice(0, 8);
-  if (!A.length && !S.length) { box.innerHTML = `<div class="none">לא נמצא. נסו מילה אחרת, למשל שם של אלגוריתם או מושג מההרצאה.</div>`; return; }
+  const r = search(q), A = r.filter(x => x.it.kind === "a").slice(0, 8), S = [];
+  if (!A.length && !S.length) { box.innerHTML = `<div class="none">לא נמצאה הנפשה. נסו מילה אחרת, למשל שם של אלגוריתם.</div>`; return; }
   box.innerHTML = (A.length ? `<div class="grp">הנפשות</div>` + A.map(x => `<a data-a="${x.it.id}"><b>${esc(x.it.title)}</b><small>${esc(x.it.sub)}</small></a>`).join("") : "") +
     (S.length ? `<div class="grp">איפה זה בהרצאות (השקפים במודל)</div>` + S.map(x => `<a data-t="${x.it.topic || ""}"><b>${esc(x.it.title)}</b><small>${esc(x.it.sub)}</small></a>`).join("") : "");
   box.querySelectorAll("a").forEach(el => el.onclick = () => {
