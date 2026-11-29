@@ -1627,7 +1627,7 @@ const heapLegend = [["cur", "הצומת i"], ["cmp", "משווים אליו"], [
   const blocks = o => codeWith([["b", ["BuildWilliams(x1,…,xn)", "  For j = 1 … n Do", "    Push(xj).", "  End For"]], ["push", PUSH], ["hu", HUf(o)]]);
   algo({
     id: "williams", opts: HOPTS, code: o => blocks(hopt(o)).code, topic: "05", name: "בניית ערימה בשיטת Williams",
-  tag: "בונים ערימה מהכנסות אחת-אחת.", kw: "heap build williams בניית ערימה", src: "הרצאה 5",
+  tag: "בונים ערימה מהכנסות אחת-אחת.", kw: "heap build williams ויליאמס בניית ערימה", src: "הרצאה 5",
     intro: `<b>מה זה?</b> הדרך הנאיבית לבנות ערימה מ-${c("n")} מספרים: מתחילים מערימה ריקה ומכניסים את המספרים אחד אחד בעזרת ${c("Push")}, שמפעפע כל איבר למעלה. זו הבנייה המקורית של Williams (1964).<br><b>זמן ריצה:</b> ${c("n")} הכנסות, כל אחת ${c("O(lg n)")}, ולכן ${c("O(n lg n)")}. בהנפשה הבאה רואים את Floyd, שבונה ב-${c("O(n)")}.`,
     legend: heapLegend,
     inputs: [{ key: "a", label: "המספרים", def: "9, 2, 7, 6, 5, 4, 2, 7, 2, 3, 1, 8, 3, 6", hint: "עד 15 מספרים. ברירת המחדל היא הדוגמה מההרצאה." }],
@@ -1653,7 +1653,7 @@ const heapLegend = [["cur", "הצומת i"], ["cmp", "משווים אליו"], [
   const blocks = o => codeWith([["b", ["Build()", "  For i = last … 0 Do", "    HeapifyDown(i)", "  End For"]], ["hd", HDf(o)]]);
   algo({
     id: "floyd", opts: HOPTS, code: o => blocks(hopt(o)).code, topic: "05", name: "בניית ערימה בשיטת Floyd",
-  tag: "בונים ערימה מלמטה למעלה בעזרת פעפוע מטה.", kw: "heap build floyd בניית ערימה heapify", src: "הרצאה 5",
+  tag: "בונים ערימה מלמטה למעלה בעזרת פעפוע מטה.", kw: "heap build floyd פלויד בניית ערימה heapify", src: "הרצאה 5",
     intro: `<b>מה זה?</b> בנייה מהירה של ערימה. מסדרים את כל המספרים במערך כמו שהם, כך שהעץ כבר "צפוף" אבל הסדר עוד לא תקין. אחר כך עוברים על הצמתים <b>מהסוף להתחלה</b>, כלומר מלמטה למעלה, ועושים לכל צומת ${c("HeapifyDown")}.<br><b>למה מלמטה?</b> פעפוע מטה עובד רק אם שני תתי-העצים מתחת לצומת כבר ערימות, וכשמתחילים מלמטה זה תמיד נכון. לעלים אין מה לפעפע.<br><b>זמן ריצה:</b> ${c("O(n)")}, כי רוב הצמתים נמצאים למטה והפעפוע שלהם קצר.`,
     legend: [["cur", "הצומת i"], ["cmp", "משווים אליו"], ["sel", "אחרי החלפה"], ["done", "תת-עץ שכבר ערימה"]],
     inputs: [{ key: "a", label: "המספרים", def: "9, 2, 7, 6, 5, 4, 2, 7, 2, 3, 1, 8, 3, 6", hint: "עד 15 מספרים. ברירת המחדל היא הדוגמה מההרצאה." }],
@@ -1769,7 +1769,7 @@ function qHtml(items, { stack = false, title, headLbl, tailLbl } = {}) {
 }
 algo({
   id: "bfs", topic: "06", name: "סריקה לרוחב (BFS)",
-  tag: "סורקים שכבה אחרי שכבה, בעזרת תור.", kw: "bfs סריקה לרוחב חיפוש תור גרף שכבות", src: "הרצאה 6, שקף 19",
+  tag: "סורקים שכבה אחרי שכבה, בעזרת תור.", kw: "bfs בי אף אס סריקה לרוחב חיפוש תור גרף שכבות", src: "הרצאה 6, שקף 19",
   intro: `<b>מה זה?</b> דרך לעבור על כל הצמתים שאפשר להגיע אליהם מצומת ${c("s")}, <b>שכבה אחרי שכבה</b>: קודם ${c("s")} (שכבה 0), אחר כך כל השכנים שלו (שכבה 1), אחר כך השכנים שלהם (שכבה 2), וכן הלאה.<br><b>איך?</b> מחזיקים תור ${c("L")}: מי שנכנס ראשון יוצא ראשון. בכל צעד מוציאים את הצומת שבראש התור, ומכניסים לסוף התור את כל השכנים שלו שעוד לא ראינו.<br><b>בציור:</b> המספר הקטן מעל כל צומת הוא השכבה שלו. <b>זמן ריצה:</b> ${c("O(n + m)")}.`,
   code: ["BFS(G=(V,E), s)", "  Initially, all vertices in V are \"not visited\".", "  Create empty list L.", "  Add s to the tail of L, and mark s as \"visited\".", "  While L ≠ ∅ Do", "    Let i be the head of L, and remove i from L.", "    For each j ∈ N(i) do", "      If j \"not visited\" Then", "        Mark j as \"visited\"", "        Add j to the tail of L.", "      End If", "    End For.", "  End While."],
   legend: [["idle","not visited"],["cmp","j: עכשיו סומן visited ונכנס ל-L"],["vis","visited, מחכה ב-L"],["cur","i: יצא מ-L, בודקים את שכניו"],["done","visited, כבר יצא מ-L"],["e:tree","הקשת שדרכה הגענו לצומת"]],
@@ -1859,7 +1859,7 @@ algo({
 /* ---------- 07: Prim ---------- */
 algo({
   id: "prim", topic: "07", name: "האלגוריתם של Prim",
-  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim עץ פורש מינימלי mst", src: "הרצאה 7, שקף 13",
+  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim פרים עץ פורש מינימלי mst", src: "הרצאה 7, שקף 13",
   intro: `<b>מה זה עץ פורש מינימלי?</b> קבוצת קשתות שמחברת את כל הצמתים, בלי מעגלים, כך שסכום המשקלים הוא הקטן ביותר האפשרי.<br><b>הרעיון של Prim:</b> מתחילים מצומת אחד ומגדלים עץ. בכל צעד מסתכלים על כל הקשתות שמחברות צומת שכבר בעץ ("visited") לצומת שעוד לא בעץ, ומוסיפים את <b>הקלה ביותר</b> מביניהן.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(nm)")}, ועם ערימה ${c("O(m lg n)")}.`,
   opts: [{ key: "mx", label: "עץ פורש:", def: false, choices: [[false, "מינימלי", "כמו בהרצאה"], [true, "מקסימלי"]] }],
   code: o => ["Prim(G=(V,E))", "  Initially, all vertices are marked \"not visited\".", "  T = ∅.", "  Mark arbitrary vertex as \"visited\".", "  While there exists a vertex \"not visited\" Do", `    Let {i,j} be the ${o.mx ? "maximum" : "minimum"} weight edge between`, "        \"visited\" vertices i and \"not visited\" vertices j.", "    Mark j as \"visited\".", "    Add {i,j} to T.", "  End While."],
@@ -1900,7 +1900,7 @@ const DIJ_NAIVE = ["Dijkstra(G=(V,E), s)", "  For each i ∈ V Do", "    Mark i 
 const DIJ_HEAP = ["Dijkstra(G=(V,E), s)", "  For each i ∈ V Do", "    Mark i as \"not visited\".", "    Set dist(i) = ∞ and father(i) = ⊥.", "  End For", "  Set dist(s) = 0.", "  Create Heap H with all vertices sorted according to dist().", "  While there exists a vertex \"not visited\" Do", "    i = H.Pop().", "    Mark i as \"visited\".", "    For each \"not visited\" j ∈ N(i) Do", "      If dist(i) + d(i,j) < dist(j) Then", "        dist(j) = dist(i) + d(i,j).", "        H.DecreaseKey(j,dist(j))", "        father(j) = i.", "      End If", "    End For", "  End While", "", "DecreaseKey(j, val)", "  H[Aux[j]] = val.", "  HeapifyUp(Aux[j])."];
 algo({
   id: "dijkstra", topic: "08", name: "האלגוריתם של Dijkstra",
-  tag: "מרחקים קצרים מ-s: בכל צעד מקבעים את הצומת הקרוב ביותר.", kw: "dijkstra מסלול קצר מרחק dist father ערימה decreasekey aux", src: "הרצאה 8, שקף 10",
+  tag: "מרחקים קצרים מ-s: בכל צעד מקבעים את הצומת הקרוב ביותר.", kw: "dijkstra דייקסטרה דיקסטרה מסלול קצר מרחק dist father ערימה decreasekey aux", src: "הרצאה 8, שקף 10",
   intro: `<b>מה זה?</b> מציאת המרחק הקצר ביותר מצומת ${c("s")} לכל שאר הצמתים, בגרף מכוון עם משקלים <b>לא שליליים</b>. לכל צומת שומרים ${c("dist")}, המרחק הכי טוב שמצאנו עד עכשיו, ו-${c("father")}, מאיפה הגענו. בכל צעד בוחרים את הצומת שעוד לא ביקרנו בו עם ה-${c("dist")} הקטן ביותר. המרחק שלו כבר סופי, ומעדכנים דרכו את השכנים שלו.<br><b>עם ערימה (הרצאה 8, שקפים 34–38):</b> מחזיקים את כל הצמתים בערימת מינימום לפי ${c("dist")}, כך שמציאת הצומת הקרוב היא ${c("Pop")}. כש-${c("dist(j)")} קטן, עושים ${c("DecreaseKey")}: מוצאים את ${c("j")} בערימה בעזרת מערך העזר ${c("Aux")}, ומפעפעים אותו למעלה.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(n²)")}. עם ערימה ${c("O((n + m) lg n)")}.`,
   opts: [{ key: "impl", label: "מימוש:", def: "naive", choices: [["naive", "רגיל", "שקף 7"], ["heap", "עם ערימה", "שקף 38"]] }],
   code: o => o.impl === "heap" ? DIJ_HEAP : DIJ_NAIVE,
@@ -2061,7 +2061,7 @@ algo({
 /* ---------- 10: Ford-Fulkerson ---------- */
 algo({
   id: "fordfulkerson", topic: "10", name: "האלגוריתם של פורד-פולקרסון וחתך מינימלי",
-  tag: "מזרימים לאורך מסלולי שיפור ברשת השיורית, עד שאין עוד.", kw: "ford fulkerson זרימה מקסימלית חתך מינימלי רשת שיורית", src: "הרצאה 10, שקף 29",
+  tag: "מזרימים לאורך מסלולי שיפור ברשת השיורית, עד שאין עוד.", kw: "ford fulkerson פורד פולקרסון זרימה מקסימלית חתך מינימלי רשת שיורית", src: "הרצאה 10, שקף 29",
   intro: `<b>מה זו זרימה?</b> לכל קשת יש <b>קיבולת</b> ${c("c")}, וכמות הזרימה ${c("f")} עליה צריכה להיות בין 0 ל-${c("c")}. בכל צומת חוץ מ-${c("s")} ו-${c("t")}, מה שנכנס שווה למה שיוצא. מחפשים זרימה מקסימלית מ-${c("s")} ל-${c("t")}.<br><b>הרשת השיורית ${c("Gf")}</b> אומרת כמה עוד אפשר להזרים על כל קשת (${c("c − f")} קדימה), ועל כמה אפשר "להתחרט" (${c("f")} אחורה).<br><b>פורד-פולקרסון:</b> כל עוד יש מסלול מ-${c("s")} ל-${c("t")} ב-${c("Gf")}, מגדילים את הזרימה לאורכו לפי צוואר הבקבוק, כלומר הקיבולת הקטנה ביותר במסלול. (את המסלול אפשר למצוא עם BFS או עם DFS. בחרו למעלה וספרו סיבובים.)<br><b>חתך מינימלי:</b> בסוף, ${c("S")} הם הצמתים שאפשר להגיע אליהם מ-${c("s")} ב-${c("Gf")}. הקשתות מ-${c("S")} ל-${c("T")} הן חתך שהקיבולת שלו שווה לזרימה, ולכן זרימה מקסימלית = חתך מינימלי.`,
   code: ["MaximumFlow(G=(V,E), s,t ∈ V, c: E → Q+)", "  Initialize f to have 0 flow on all edges of G.", "  While forever Do", "    Construct Gf.", "    Compute path P in Gf from s to t.", "    If P = ∅ Return f.", "    Increase f according to P.", "  End While.", "", "Minimum cut:", "  S = the vertices reachable from s in Gf,  T = V \\ S."],
   legend: [["e:flow","יש זרימה"],["e:path","המסלול ב-Gf"],["e:cut","קשתות החתך"],["S","S"],["T","T"]],
