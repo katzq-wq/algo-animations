@@ -305,6 +305,7 @@ body.home #main{background:#fff}
 .ged[data-mode=del] .gn:hover circle{fill:var(--pink-t);stroke-dasharray:4 3}
 .ged-msg{font-size:15px;fill:var(--muted);text-anchor:middle;font-family:"Noto Sans Hebrew",sans-serif}
 .ged-in{position:absolute;width:64px;height:34px;text-align:center;font:700 15px "IBM Plex Mono",monospace;border:2px solid var(--wine);border-radius:6px;direction:ltr;background:#fff}
+#badge{display:none!important}
 </style>
 </head>
 <body>
@@ -389,14 +390,16 @@ function sortIds(ids) {
     return String(a).localeCompare(String(b), "he");
   });
 }
-function parseGraph(text, { weighted = false, directed = false } = {}) {
+function parseGraph(text, { weighted = false, directed = false, negMsg } = {}) {
   const items = String(text).split(/[\n;,]+/).map(s => s.trim()).filter(Boolean);
-  const re = new RegExp(`^(${NAME_RE})\\s*(?:->|→|-|–|\\s)\\s*(${NAME_RE})(?:\\s*:?\\s*(\\d+(?:\\.\\d+)?))?$`);
+  const re = new RegExp(`^(${NAME_RE})\\s*(?:->|→|-|–|\\s)\\s*(${NAME_RE})(?:\\s*:?\\s*(-?\\d+(?:\\.\\d+)?))?$`);
   const nodes = new Set(), edges = [];
   for (const it of items) {
     const m = it.match(re);
-    if (!m) throw `לא הצלחתי להבין את השורה "${esc(it)}". כתבו קשת כמו ${c(weighted ? "1-2 4" : "1-2")}.`;
+    const ex = (directed ? "1->2" : "1-2") + (weighted ? " 4" : "");
+    if (!m) throw `לא הצלחתי להבין את השורה ${c(it)}. כתבו קשת כמו ${c(ex)}.`;
     const [, u, v, w] = m;
+    if (w !== undefined && Number(w) < 0) throw negMsg ? negMsg(u, v, w, directed) : `המשקל של הקשת ${c(it)} שלילי, ואי אפשר להשתמש כאן במשקלים שליליים.`;
     if (u === v) throw `קשת מצומת לעצמו ("${esc(it)}") לא נתמכת.`;
     if (weighted && w === undefined) throw `חסר משקל בקשת "${esc(it)}". כתבו למשל ${c(u + "-" + v + " 4")}.`;
     nodes.add(u); nodes.add(v);
@@ -1895,7 +1898,7 @@ algo({
   code: o => o.impl === "heap" ? DIJ_HEAP : DIJ_NAIVE,
   legend: [["cur","i"],["cmp","j"],["done","מרחק סופי"],["e:tree","father"]],
   inputs: gInputs("1->2 3\n1->3 3\n1->4 1\n2->3 2\n3->2 2\n2->5 2\n2->6 4\n3->6 10\n4->3 1\n4->6 12\n4->7 9\n5->6 4\n6->7 2", { weighted: true, directed: true }),
-  parse(i) { return gParse(i, { weighted: true, directed: true }); },
+  parse(i) { return gParse(i, { weighted: true, directed: true, negMsg: (u, v, w) => `אי אפשר להריץ את Dijkstra עם משקל שלילי: לקשת ${c(u + "->" + v)} יש משקל ${c(w)}. האלגוריתם מניח שכל המשקלים אי-שליליים, כי ברגע שצומת מסומן כ"סופי" המרחק שלו כבר לא אמור לקטון. עם קשת שלילית זה יכול לקרות, והתשובה עלולה לצאת שגויה.` }); },
   run(input) {
     const { g, s } = input, HEAP = input.__opt.impl === "heap";
     const pos = gPos(g, s, input, PRE.l8), S = [], vis = new Set(), dist = {}, father = {};
@@ -2057,7 +2060,7 @@ algo({
   opts: [{ ...PATHOPT, choices: [["BFS", "BFS", "אדמונדס-קרפ"], ["DFS", "DFS"]] }],
   inputs: gInputs("1->2 5\n1->3 7\n1->4 4\n2->3 1\n3->2 1\n2->5 3\n3->4 2\n3->5 4\n3->6 5\n4->6 4\n5->6 1\n6->5 1\n5->7 9\n6->7 6", { weighted: true, directed: true, startLabel: "מקור s", extra: [{ key: "t", label: "יעד t", def: "7", size: 5 }] }),
   parse(i) {
-    const o = gParse(i, { weighted: true, directed: true });
+    const o = gParse(i, { weighted: true, directed: true, negMsg: (u, v, w) => `אי אפשר לתת לקשת ${c(u + "->" + v)} קיבולת שלילית (${c(w)}). קיבולת היא כמה זרם יכול לעבור בקשת, ולכן היא תמיד 0 או יותר.` });
     const t = String(i.t).trim(); if (!o.g.nodes.includes(t)) throw `הצומת "${esc(t)}" לא מופיע בגרף.`;
     if (t === o.s) throw "s ו-t צריכים להיות שונים.";
     o.t = t; return o;
