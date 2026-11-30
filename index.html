@@ -317,6 +317,8 @@ body.home #main{background:#fff}
 .cct td.v{min-width:34px}.cct td.arrow{color:var(--wine);font-size:14px;text-align:center;height:18px;padding:0}
 .cct td.ptr{background:var(--orange-t);border-color:var(--wine)}
 .cct td.v.on{background:var(--cyan-t)}.cct td.v.gone{color:var(--muted);font-family:"Noto Sans Hebrew",sans-serif;font-size:12px}
+.cell .ptr em{flex:none}
+@media (max-width:760px){.cct{border-spacing:1px}.cct td.v{min-width:0;padding:2px 1px;font-size:11px}.cct td.h{font-size:10px;padding:2px 1px;white-space:nowrap}.cct td.v.gone{font-size:9px;letter-spacing:-.2px}.cct td.arrow{font-size:11px}}
 </style>
 </head>
 <body>
@@ -394,6 +396,8 @@ function parseNums(str, what) {
   return parts.map(p => { const v = Number(p); if (!Number.isFinite(v)) throw `"${esc(p)}" הוא לא מספר.`; return v; });
 }
 function parseInt1(str, what) { const v = Number(String(str).trim()); if (!Number.isInteger(v)) throw `${what} צריך להיות מספר שלם.`; return v; }
+/* "1 X" reads wrong in Hebrew: use the singular form for 1 */
+const nw = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 function sortIds(ids) {
   return ids.slice().sort((a, b) => {
     const na = Number(a), nb = Number(b);
@@ -985,10 +989,9 @@ algo({
   run({ x, y }) {
     const S = [], calls = [];
     const snap = (line, msg, vars) => S.push({ line, msg, vars, calls: clone(calls) });
-    let a = x, b = y;
+    let a = x, b = y, first = true;
     while (true) {
-      calls.push({ t: `GCD(${a}, ${b})`, note: "", st: "cur" });
-      snap(0, `קוראים ל-${c(`GCD(${a}, ${b})`)}.`, [["x", a], ["y", b]]);
+      if (first) { calls.push({ t: `GCD(${a}, ${b})`, note: "", st: "cur" }); snap(0, `קוראים ל-${c(`GCD(${a}, ${b})`)}.`, [["x", a], ["y", b]]); first = false; }
       const r = a % b;
       calls[calls.length - 1].note = `${a} mod ${b} = ${r}`;
       snap(1, `מחשבים את השארית: ${c(`${a} mod ${b} = ${r}`)}.`, [["x", a], ["y", b], ["r", r]]);
@@ -1000,6 +1003,7 @@ algo({
       }
       snap(2, `השארית ${r} היא לא 0, אז ממשיכים.`, [["x", a], ["y", b], ["r", r]]);
       calls[calls.length - 1].st = "";
+      calls.push({ t: `GCD(${b}, ${r})`, note: "", st: "cur" });
       snap(3, `קוראים ל-${c(`GCD(${b}, ${r})`)}: המחלק המשותף של ${a} ו-${b} הוא אותו מחלק משותף של ${b} ו-${r}.`, [["x", a], ["y", b], ["r", r]]);
       [a, b] = [b, r];
     }
@@ -1044,7 +1048,7 @@ algo({
       A[id - 1] = INF;
       snap(7, `מסמנים ${c(`A[${id}] = ∞`)}, כדי שבסיבובים הבאים הוא לא ייבחר שוב.`, { ib, id, vars: [["idxB", ib], ["idxA", id]] });
     }
-    snap(10, `${c(`idxB = ${n + 1} > ${n}`)}, אז הלולאה נגמרת ומחזירים את ${c("B")}, שהוא ממוין. <b>סך הכול: ${n} סיבובים × ${n} בדיקות = ${c("O(n²)")}.</b>`, { done: true });
+    snap(10, `${c(`idxB = ${n + 1} > ${n}`)}, אז הלולאה נגמרת ומחזירים את ${c("B")}, שהוא ממוין. <b>סך הכול: ${nw(n, "סיבוב אחד", "סיבובים")} × ${nw(n, "בדיקה אחת", "בדיקות")} = ${c("O(n²)")}.</b>`, { done: true });
     return S;
   },
   render(st) {
@@ -1182,7 +1186,7 @@ function mergeStepsK(parts, off, push) {
   while (parts.some((p, j) => ix[j] < p.length)) {
     const live = parts.map((p, j) => j).filter(j => ix[j] < parts[j].length);
     const j = live.reduce((a, b) => parts[b][ix[b]] < parts[a][ix[a]] ? b : a);
-    st(3, `משווים את האיברים הנוכחיים: ${c(live.map(t => parts[t][ix[t]]).join(", "))}. הקטן הוא ${c(parts[j][ix[j]])}, מ-${c("B" + (j + 1))}.${live.length > 1 ? ` (${live.length - 1} השוואות)` : ""}`, { cmp: live, win: j });
+    st(3, `משווים את האיברים הנוכחיים: ${c(live.map(t => parts[t][ix[t]]).join(", "))}. הקטן הוא ${c(parts[j][ix[j]])}, מ-${c("B" + (j + 1))}.${live.length > 1 ? ` (${nw(live.length - 1, "השוואה אחת", "השוואות")})` : ""}`, { cmp: live, win: j });
     B.push(parts[j][ix[j]]); ix[j]++;
     st([4, 5], `${c(parts[j][ix[j] - 1])} נכנס לפלט, ו-${c("idx" + (j + 1))} מתקדם.`, { w: B.length - 1 });
   }
@@ -1243,7 +1247,8 @@ algo({
   },
   render(st) {
     const n = st.nodes.length ? st.nodes[0].r + 1 : 0;
-    const CW = 46, RH = 80, BH = 42, maxD = Math.max(...st.nodes.map(x => x.d));
+    const narrow = typeof matchMedia !== "undefined" && matchMedia("(max-width: 760px)").matches;
+    const CW = narrow ? 38 : 46, RH = 80, BH = 42, maxD = Math.max(...st.nodes.map(x => x.d));
     const w = n * CW + 10, h = maxD * RH + BH + 10;
     let s = `<div data-k="mstree" style="position:relative;width:${w}px;height:${h}px;margin:0 auto;direction:ltr">`;
     /* arrows: down = splitting into a recursive call, up = the sorted part goes back to be merged */
@@ -1292,30 +1297,31 @@ algo({
     return { a, x };
   },
   run(input) {
-    const { a, x } = input, K = input.__opt.k, S = []; let l = 0, r = a.length - 1, comps = 0;
+    const { a, x } = input, K = input.__opt.k, S = []; let l = 0, r = a.length - 1, comps = 0; const seen = new Set();
+    const tot = () => `בדקנו ${seen.size === 1 ? "איבר אחד" : seen.size + " איברים"} (${comps === 1 ? "השוואה אחת" : comps + " השוואות"}).`;
     const snap = (line, msg, ex = {}) => S.push({ line, msg, a, l, r, ...ex, vars: [["x", x], ["החלק", `A[${l + 1}…${r + 1}]`], ["השוואות", comps]] });
     while (true) {
       const n = r - l + 1;
       snap(0, `מחפשים את ${c(x)} בחלק ${c(`A[${l + 1}…${r + 1}]`)}, שיש בו ${n} איברים.`);
       if (K === 2) {
-        if (n === 1) { comps++; const ok = a[l] === x; snap(1, `נשאר איבר אחד, ${c(a[l])}. ${ok ? `הוא ${c(x)}: <b>מצאנו!</b>` : `הוא לא ${c(x)}: <b>${x} לא במערך.</b>`} סך הכול ${comps} השוואות.`, { mids: [l], found: ok }); break; }
-        const mid = l + Math.floor(n / 2) - 1; comps++;
-        if (a[mid] === x) { snap(2, `האיבר באמצע הוא ${c(a[mid])}: <b>מצאנו!</b> סך הכול ${comps} השוואות.`, { mids: [mid], found: true }); break; }
+        if (n === 1) { comps++; seen.add(l); const ok = a[l] === x; snap(1, `נשאר איבר אחד, ${c(a[l])}. ${ok ? `הוא ${c(x)}: <b>מצאנו!</b>` : `הוא לא ${c(x)}: <b>${x} לא במערך.</b>`} ${tot()}`, { mids: [l], found: ok }); break; }
+        const mid = l + Math.floor(n / 2) - 1; comps++; seen.add(mid);
+        if (a[mid] === x) { snap(2, `האיבר באמצע הוא ${c(a[mid])}: <b>מצאנו!</b> ${tot()}`, { mids: [mid], found: true }); break; }
         comps++;
         if (a[mid] > x) { snap(3, `${c(a[mid])} גדול מ-${c(x)}, אז ממשיכים בחצי השמאלי.`, { mids: [mid] }); r = mid; }
         else { snap(4, `${c(a[mid])} קטן מ-${c(x)}, אז ממשיכים בחצי הימני.`, { mids: [mid] }); l = mid + 1; }
       } else {
-        if (n <= 0) { snap(1, `לא נשארו איברים, אז <b>${x} לא במערך.</b> סך הכול ${comps} השוואות.`); break; }
-        if (n <= 2) { const f = a.slice(l, r + 1).indexOf(x); comps += n; snap(1, `נשארו ${n} איברים, בודקים אותם ישירות. ${f >= 0 ? "<b>מצאנו!</b>" : `<b>${x} לא במערך.</b>`} סך הכול ${comps} השוואות.`, { mids: Array.from({ length: n }, (_, t) => l + t), found: f >= 0, fi: f >= 0 ? l + f : -1 }); break; }
+        if (n <= 0) { snap(1, `לא נשארו איברים, אז <b>${x} לא במערך.</b> ${tot()}`); break; }
+        if (n <= 2) { const f = a.slice(l, r + 1).indexOf(x); comps += n; for (let t = l; t <= r; t++) seen.add(t); snap(1, `נשארו ${n} איברים, בודקים אותם ישירות. ${f >= 0 ? "<b>מצאנו!</b>" : `<b>${x} לא במערך.</b>`} ${tot()}`, { mids: Array.from({ length: n }, (_, t) => l + t), found: f >= 0, fi: f >= 0 ? l + f : -1 }); break; }
         const m1 = l + Math.floor(n / 3), m2 = l + Math.floor(2 * n / 3);
-        comps += 2;
-        if (a[m1] === x || a[m2] === x) { snap(2, `בודקים את ${c(a[m1])} ואת ${c(a[m2])}: אחד מהם הוא ${c(x)}. <b>מצאנו!</b> סך הכול ${comps} השוואות.`, { mids: [m1, m2], found: true, fi: a[m1] === x ? m1 : m2 }); break; }
+        comps += 2; seen.add(m1); seen.add(m2);
+        if (a[m1] === x || a[m2] === x) { snap(2, `בודקים את ${c(a[m1])} ואת ${c(a[m2])}: אחד מהם הוא ${c(x)}. <b>מצאנו!</b> ${tot()}`, { mids: [m1, m2], found: true, fi: a[m1] === x ? m1 : m2 }); break; }
         comps++;
         if (x < a[m1]) { snap(3, `${c(x)} קטן מ-${c(a[m1])}, אז ממשיכים בשליש הראשון.`, { mids: [m1, m2] }); r = m1 - 1; continue; }
         comps++;
         if (x > a[m2]) { snap(4, `${c(x)} גדול מ-${c(a[m2])}, אז ממשיכים בשליש האחרון.`, { mids: [m1, m2] }); l = m2 + 1; continue; }
         snap(5, `${c(x)} בין ${c(a[m1])} ל-${c(a[m2])}, אז ממשיכים בשליש האמצעי.`, { mids: [m1, m2] }); l = m1 + 1; r = m2 - 1;
-        if (l > r) { snap(5, `השליש האמצעי ריק, אז <b>${x} לא במערך.</b> סך הכול ${comps} השוואות.`); break; }
+        if (l > r) { snap(5, `השליש האמצעי ריק, אז <b>${x} לא במערך.</b> ${tot()}`); break; }
       }
     }
     return S;
@@ -1376,8 +1382,8 @@ function bstSearchSteps(t, q, push, lines) {
 
 algo({
   id: "bstsearch", topic: "04", name: "חיפוש בעץ חיפוש בינארי",
-  tag: "יורדים מהשורש: שמאלה אם קטן, ימינה אם גדול.", kw: "bst search עץ חיפוש בינארי", src: "הרצאה 4, שקף 12",
-  intro: `<b>מה זה עץ חיפוש בינארי?</b> עץ שבו לכל צומת ${c("x")}: כל הערכים בתת-העץ השמאלי קטנים מ-${c("x.key")}, וכל הערכים בתת-העץ הימני גדולים ממנו.<br><b>החיפוש:</b> מתחילים בשורש ומשווים. אם ${c("query")} קטן יותר הולכים שמאלה, ואם גדול יותר הולכים ימינה. מספר ההשוואות הוא לכל היותר גובה העץ, ולכן זמן הריצה הוא ${c("O(height)")}.`,
+  tag: "יורדים מהשורש: שמאלה אם קטן, ימינה אם גדול.", kw: "bst search עץ חיפוש בינארי", src: "הרצאה 4",
+  intro: `<b>מה זה עץ חיפוש בינארי?</b> עץ שבו לכל צומת ${c("x")}: כל הערכים בתת-העץ השמאלי קטנים מ-${c("x.key")}, וכל הערכים בתת-העץ הימני גדולים ממנו.<br><b>החיפוש:</b> מתחילים בשורש ומשווים. אם ${c("query")} קטן יותר הולכים שמאלה, ואם גדול יותר הולכים ימינה. מספר הצמתים שעוברים עליהם הוא לכל היותר גובה העץ ועוד 1, ולכן זמן הריצה הוא ${c("O(height)")}.`,
   code: ["Search(x, query)", "  If x.key = query Then Return YES.", "  If x.key > query Then", "    If x.left ≠ ∅ Then Search(x.left, query).", "    Else Return NO.", "  Endif.", "  If x.key < query Then", "    If x.right ≠ ∅ Then Search(x.right, query).", "    Else Return NO.", "  Endif."],
   legend: [["cur","הצומת הנוכחי"],["vis","המסלול"],["sel","נמצא"]],
   inputs: bstInputs("5, 4, 7, 2, 1, 3, 6, 9, 8", "query (מה מחפשים)", "6"),
@@ -1386,7 +1392,7 @@ algo({
     const t = bstBuild(keys), S = [];
     S.push({ line: -1, msg: `זה העץ שנבנה מהקלט. מחפשים את ${c(q)}, ומתחילים בשורש.`, t, hl: {} });
     const res = bstSearchSteps(t, q, (line, msg, hl) => S.push({ line, msg, t, hl: clone(hl), vars: [["query", q]] }), { eq: 1, goL: 3, noL: 4, goR: 7, noR: 8 });
-    S.push({ line: res.x !== null ? 1 : (res.side === "l" ? 4 : 8), msg: res.x !== null ? `<b>התשובה: YES.</b> עברנו על ${res.path.length} צמתים, וזה לכל היותר גובה העץ.` : `<b>התשובה: NO.</b> עברנו על ${res.path.length} צמתים.`, t, hl: Object.fromEntries(res.path.map(p => [p, "vis"]).concat(res.x !== null ? [[res.x, "sel"]] : [])) });
+    S.push({ line: res.x !== null ? 1 : (res.side === "l" ? 4 : 8), msg: res.x !== null ? `<b>התשובה: YES.</b> עברנו על ${res.path.length} צמתים, וזה לכל היותר גובה העץ ועוד 1.` : `<b>התשובה: NO.</b> עברנו על ${res.path.length} צמתים.`, t, hl: Object.fromEntries(res.path.map(p => [p, "vis"]).concat(res.x !== null ? [[res.x, "sel"]] : [])) });
     return S;
   },
   render(st) { return drawBST(st.t, st.hl); },
@@ -1394,7 +1400,7 @@ algo({
 
 algo({
   id: "bstinsert", topic: "04", name: "הכנסה לעץ חיפוש בינארי",
-  tag: "מחפשים את הערך, ויוצרים אותו במקום שבו החיפוש נעצר.", kw: "bst insert הכנסה עץ חיפוש", src: "הרצאה 4, שקף 12",
+  tag: "מחפשים את הערך, ויוצרים אותו במקום שבו החיפוש נעצר.", kw: "bst insert הכנסה עץ חיפוש", src: "הרצאה 4",
   intro: `<b>מה זה?</b> הכנסה של ערך חדש לעץ חיפוש בינארי, כך שהעץ נשאר עץ חיפוש. מחפשים את הערך כמו בחיפוש רגיל. אם הוא כבר בעץ, לא עושים כלום. אחרת החיפוש נעצר בצומת ${c("x")} שאין לו בן בכיוון שצריך ללכת אליו, ושם יוצרים צומת חדש.<br><b>זמן ריצה:</b> ${c("O(height)")}.`,
   codeHe: true,
   code: ["הכנסת איבר עם ערך query:", "1. מתחילים בחיפוש query בעץ.", "2. אם query נמצא בעץ – אין צורך לעשות כלום.", "3. אם `x.key > query` וגם `x.left = ∅` –", "    יוצרים צומת חדש `y`, בן שמאלי של `x`, עם ערך `query`.", "4. אם `x.key < query` וגם `x.right = ∅` –", "    יוצרים צומת חדש `y`, בן ימני של `x`, עם ערך `query`."],
@@ -1421,7 +1427,7 @@ algo({
 
 algo({
   id: "bstdelete", topic: "04", name: "הוצאה מעץ חיפוש בינארי",
-  tag: "שלושה מקרים: עלה, ילד יחיד, או שני ילדים.", kw: "bst delete הוצאה מחיקה עוקב עץ חיפוש", src: "הרצאה 4, שקף 12",
+  tag: "שלושה מקרים: עלה, ילד יחיד, או שני ילדים.", kw: "bst delete הוצאה מחיקה עוקב עץ חיפוש", src: "הרצאה 4",
   intro: `<b>מה זה?</b> מחיקה של ערך מעץ חיפוש, כך שהעץ נשאר עץ חיפוש. קודם מוצאים את הצומת ${c("x")} עם הערך, ואז יש שלושה מקרים:<br>1. ל-${c("x")} אין ילדים: פשוט מוחקים אותו.<br>2. ל-${c("x")} יש ילד יחיד: הילד עולה למקומו.<br>3. ל-${c("x")} יש שני ילדים: מוצאים את ${c("y")}, הערך הקטן ביותר בתת-העץ הימני, שהוא הערך הבא בתור אחרי ${c("x")}. מעתיקים את הערך של ${c("y")} לתוך ${c("x")} ומוחקים את ${c("y")}. ל-${c("y")} אין בן שמאלי, אז המחיקה שלו היא מקרה 1 או 2.<br><b>זמן ריצה:</b> ${c("O(height)")}.`,
   codeHe: true,
   code: ["הוצאת איבר עם ערך query:", "1. מתחילים בחיפוש query בעץ.", "2. אם query לא נמצא בעץ – אין צורך לעשות כלום.", "3. ל-x אין ילדים (x עלה): פשוט מוחקים את x מהעץ.", "4. ל-x יש ילד יחיד y: מוחקים את x ושמים את y במקומו.", "5. ל-x יש שני ילדים:", "    מוצאים את y – הצומת בעל הערך המינימלי בתת-העץ הימני של x.", "    (ל-y אין בן שמאלי.)", "    רושמים את הערך של y בצומת x, ומוחקים את y."],
@@ -1455,7 +1461,7 @@ algo({
           path.push(y);
           const hl = { [x]: "sel" }; path.forEach(p => hl[p] = "vis"); hl[y] = "cur";
           if (t.N[y].l === null) break;
-          S.push({ line: 6, msg: `${c(t.N[y].key)} יש בן שמאלי, אז יש ערך קטן ממנו. ממשיכים שמאלה.`, t: clone(t), hl });
+          S.push({ line: 6, msg: `ל-${c(t.N[y].key)} יש בן שמאלי, אז יש ערך קטן ממנו. ממשיכים שמאלה.`, t: clone(t), hl });
           y = t.N[y].l;
         }
         S.push({ line: [6, 7], msg: `ל-${c(t.N[y].key)} אין בן שמאלי, אז הוא המינימום בתת-העץ הימני. זה ${c("y")}.`, t: clone(t), hl: { [x]: "sel", [y]: "cmp" } });
@@ -1473,7 +1479,7 @@ algo({
 
 algo({
   id: "inorder", topic: "04", name: "סריקה של עץ חיפוש (InOrder)",
-  tag: "שמאל, צומת, ימין: מדפיס את העץ בסדר ממוין.", kw: "inorder סריקה תוכי עץ", src: "הרצאה 4, שקף 12",
+  tag: "שמאל, צומת, ימין: מדפיס את העץ בסדר ממוין.", kw: "inorder סריקה תוכי עץ", src: "הרצאה 4",
   intro: `<b>מה זה?</b> מעבר על כל הצמתים בעץ לפי הסדר: קודם כל תת-העץ השמאלי, אחר כך הצומת עצמו, ובסוף כל תת-העץ הימני. בעץ חיפוש זה מדפיס את כל הערכים <b>בסדר ממוין</b>.<br><b>זמן ריצה:</b> ${c("O(n)")}, כי יש קריאה רקורסיבית אחת לכל צומת.`,
   code: ["InOrder(x)", "  If x.left ≠ ∅ Then InOrder(x.left).", "  Print x.key.", "  If x.right ≠ ∅ Then InOrder(x.right)."],
   legend: [["cur","הקריאה שרצה"],["vis","במחסנית"],["done","כבר הודפס"]],
@@ -1522,7 +1528,7 @@ function heapUp(H, i, off, push) {
     if (better(H.A[i], H.A[p])) {
       push(off + 2, `${c(`A[${i}] = ${H.A[i]}`)} ${w.sm} מהאבא שלו ${c(`A[${p}] = ${H.A[p]}`)}, אז תכונת הסדר לא מתקיימת.`, { i, cmp: [p] });
       hswap(H, i, p);
-      push(off + 3, `מחליפים ביניהם. עכשיו ${H.A[p]} במקום ${p}, וממשיכים לבדוק ממנו למעלה.`, { i: p, cmp: [i], swapped: true });
+      push(off + 3, `מחליפים ביניהם. עכשיו ${H.A[p]} נמצא באינדקס ${p}, וממשיכים לבדוק ממנו למעלה.`, { i: p, cmp: [i], swapped: true });
       i = p;
     } else {
       push(off + 2, `${c(`A[${i}] = ${H.A[i]}`)} לא ${w.sm} מהאבא שלו ${c(`A[${p}] = ${H.A[p]}`)}, אז הכול תקין ועוצרים.`, { i, cmp: [p] });
@@ -1538,7 +1544,7 @@ function heapDown(H, i, off, push) {
     if (l > last) { push(off + 1, `לצומת ${i} (ערך ${H.A[i]}) אין ילדים, כי ${c(`2i+1 = ${l} > last = ${last}`)}. אין מה לפעפע, עוצרים.`, { i }); return; }
     const rTxt = r <= last ? `${c(`A[${r}] = ${Ar}`)}` : `אין ילד ימני (${c("∞")})`;
     if (Al <= Ar && Al < H.A[i]) {
-      push(off + 1, `הילדים של ${c(`A[${i}] = ${H.A[i]}`)}: ${c(`A[${l}] = ${Al}`)} ו-${rTxt}. הילד השמאלי הוא הקטן, והוא קטן מ-${H.A[i]}, אז מחליפים איתו.`, { i, cmp: [l, r].filter(x => x <= last) });
+      push(off + 1, `הילדים של ${c(`A[${i}] = ${H.A[i]}`)}: ${c(`A[${l}] = ${Al}`)} ${r <= last ? "ו-" : "ו"}${rTxt}. הילד השמאלי הוא הקטן, והוא קטן מ-${H.A[i]}, אז מחליפים איתו.`, { i, cmp: [l, r].filter(x => x <= last) });
       hswap(H, i, l);
       push(off + 2, `החלפנו: ${H.A[i]} עלה, ו-${H.A[l]} ירד למקום ${l}. ממשיכים לפעפע ממנו למטה.`, { i: l, cmp: [i], swapped: true });
       i = l; continue;
@@ -1549,7 +1555,7 @@ function heapDown(H, i, off, push) {
       push(off + 6, `החלפנו: ${H.A[i]} עלה, ו-${H.A[r]} ירד למקום ${r}. ממשיכים לפעפע ממנו למטה.`, { i: r, cmp: [i], swapped: true });
       i = r; continue;
     }
-    push([off + 1, off + 5], `הילדים של ${c(`A[${i}] = ${H.A[i]}`)}: ${c(`A[${l}] = ${Al}`)} ו-${rTxt}. אף אחד מהם לא קטן מ-${H.A[i]}, אז הכול תקין ועוצרים.`, { i, cmp: [l, r].filter(x => x <= last) });
+    push([off + 1, off + 5], `הילדים של ${c(`A[${i}] = ${H.A[i]}`)}: ${c(`A[${l}] = ${Al}`)} ${r <= last ? "ו-" : "ו"}${rTxt}. אף אחד מהם לא קטן מ-${H.A[i]}, אז הכול תקין ועוצרים.`, { i, cmp: [l, r].filter(x => x <= last) });
     return;
   }
 }
@@ -1741,8 +1747,8 @@ function findPath(adj, s, t, mode) {
 }
 function gPos(g, s, input, preset) { const U = input.__pos; if (U && g.nodes.every(n => U[n])) { const o = {}; g.nodes.forEach(n => o[n] = { x: U[n].x, y: U[n].y }); return o; } return input.__default && preset ? scalePos(preset) : layeredLayout(g.nodes, g.edges, s); }
 /* ---------- graph helpers ---------- */
-function gInputs(def, { weighted, directed, start = "1", startLabel = "צומת התחלה s", extra = [] } = {}) {
-  return [{ key: "g", label: "או בכתיבה: קשת בכל שורה", def, multi: true, graph: { weighted: !!weighted, directed: !!directed }, hint: `${directed ? `כל שורה היא קשת מכוונת, למשל ${c("1->2" + (weighted ? " 4" : ""))}` : `כל שורה היא קשת, למשל ${c("1-2" + (weighted ? " 4" : ""))}`}${weighted ? ". המספר בסוף הוא המשקל" : ""}. עד 10 צמתים.` },
+function gInputs(def, { weighted, directed, start = "1", startLabel = "צומת התחלה s", extra = [], wName = "המשקל" } = {}) {
+  return [{ key: "g", label: "או בכתיבה: קשת בכל שורה", def, multi: true, graph: { weighted: !!weighted, directed: !!directed }, hint: `${directed ? `כל שורה היא קשת מכוונת, למשל ${c("1->2" + (weighted ? " 4" : ""))}` : `כל שורה היא קשת, למשל ${c("1-2" + (weighted ? " 4" : ""))}`}${weighted ? `. המספר בסוף הוא ${wName}` : ""}. עד 10 צמתים.` },
     ...(start !== null ? [{ key: "s", label: startLabel, def: start, size: 5 }] : []), ...extra];
 }
 function gParse(i, opt) {
@@ -1778,7 +1784,7 @@ function qHtml(items, { stack = false, title, headLbl, tailLbl } = {}) {
 }
 algo({
   id: "bfs", topic: "06", name: "סריקה לרוחב (BFS)",
-  tag: "סורקים שכבה אחרי שכבה, בעזרת תור.", kw: "bfs בי אף אס סריקה לרוחב חיפוש תור גרף שכבות", src: "הרצאה 6, שקף 19",
+  tag: "סורקים שכבה אחרי שכבה, בעזרת תור.", kw: "bfs בי אף אס סריקה לרוחב חיפוש תור גרף שכבות", src: "הרצאה 6",
   intro: `<b>מה זה?</b> דרך לעבור על כל הצמתים שאפשר להגיע אליהם מצומת ${c("s")}, <b>שכבה אחרי שכבה</b>: קודם ${c("s")} (שכבה 0), אחר כך כל השכנים שלו (שכבה 1), אחר כך השכנים שלהם (שכבה 2), וכן הלאה.<br><b>איך?</b> מחזיקים תור ${c("L")}: מי שנכנס ראשון יוצא ראשון. בכל צעד מוציאים את הצומת שבראש התור, ומכניסים לסוף התור את כל השכנים שלו שעוד לא ראינו.<br><b>בציור:</b> המספר הקטן מעל כל צומת הוא השכבה שלו. <b>זמן ריצה:</b> ${c("O(n + m)")}.`,
   code: ["BFS(G=(V,E), s)", "  Initially, all vertices in V are \"not visited\".", "  Create empty list L.", "  Add s to the tail of L, and mark s as \"visited\".", "  While L ≠ ∅ Do", "    Let i be the head of L, and remove i from L.", "    For each j ∈ N(i) do", "      If j \"not visited\" Then", "        Mark j as \"visited\"", "        Add j to the tail of L.", "      End If", "    End For.", "  End While."],
   legend: [["idle","not visited"],["cmp","j: עכשיו סומן visited ונכנס ל-L"],["vis","visited, מחכה ב-L"],["cur","i: יצא מ-L, בודקים את שכניו"],["done","visited, כבר יצא מ-L"],["e:tree","הקשת שדרכה הגענו לצומת"]],
@@ -1821,7 +1827,7 @@ algo({
 /* ---------- 06: DFS ---------- */
 algo({
   id: "dfs", topic: "06", name: "סריקה לעומק (DFS)",
-  tag: "הולכים כמה שיותר עמוק, וחוזרים אחורה כשנתקעים.", kw: "dfs סריקה לעומק חיפוש רקורסיה גרף מחסנית", src: "הרצאה 6, שקף 19",
+  tag: "הולכים כמה שיותר עמוק, וחוזרים אחורה כשנתקעים.", kw: "dfs סריקה לעומק חיפוש רקורסיה גרף מחסנית", src: "הרצאה 6",
   intro: `<b>מה זה?</b> דרך לעבור על כל הצמתים שאפשר להגיע אליהם, שבה הולכים <b>כמה שיותר עמוק</b> לפני שחוזרים: מהצומת הנוכחי קופצים מיד לשכן הראשון שעוד לא ראינו, ממנו לשכן שלו, וכן הלאה.<br><b>מה קורה כשנתקעים?</b> כשלצומת אין שכנים חדשים, הקריאה שלו מסתיימת וחוזרים לצומת שממנו הגענו אליו. את הדרך חזרה רואים ב"מחסנית" שמתחת לגרף.<br><b>בציור:</b> המספר הקטן מעל כל צומת הוא מתי הגענו אליו (1 = ראשון). <b>זמן ריצה:</b> ${c("O(n + m)")}.`,
   code: ["DFS(G=(V,E), i)", "  Mark i as \"visited\".", "  For each j ∈ N(i) do", "    If j \"not visited\" Then DFS(G,j).", "  End For"],
   legend: [["idle","not visited"],["cur","visited, הקריאה שרצה עכשיו"],["vis","visited, מחכה שנחזור אליו"],["done","visited, הקריאה שלו הסתיימה"],["e:path","הדרך מההתחלה עד כאן"],["e:tree","עץ DFS"]],
@@ -1868,7 +1874,7 @@ algo({
 /* ---------- 07: Prim ---------- */
 algo({
   id: "prim", topic: "07", name: "האלגוריתם של Prim",
-  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim פרים עץ פורש מינימלי mst", src: "הרצאה 7, שקף 13",
+  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim פרים עץ פורש מינימלי mst", src: "הרצאה 7",
   intro: `<b>מה זה עץ פורש מינימלי?</b> קבוצת קשתות שמחברת את כל הצמתים, בלי מעגלים, כך שסכום המשקלים הוא הקטן ביותר האפשרי.<br><b>הרעיון של Prim:</b> מתחילים מצומת אחד ומגדלים עץ. בכל צעד מסתכלים על כל הקשתות שמחברות צומת שכבר בעץ ("visited") לצומת שעוד לא בעץ, ומוסיפים את <b>הקלה ביותר</b> מביניהן.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(nm)")}, ועם ערימה ${c("O(m lg n)")}.`,
   opts: [{ key: "mx", label: "עץ פורש:", def: false, choices: [[false, "מינימלי", "כמו בהרצאה"], [true, "מקסימלי"]] }],
   code: o => ["Prim(G=(V,E))", "  Initially, all vertices are marked \"not visited\".", "  T = ∅.", "  Mark arbitrary vertex as \"visited\".", "  While there exists a vertex \"not visited\" Do", `    Let {i,j} be the ${o.mx ? "maximum" : "minimum"} weight edge between`, "        \"visited\" vertices i and \"not visited\" vertices j.", "    Mark j as \"visited\".", "    Add {i,j} to T.", "  End While."],
@@ -1883,22 +1889,22 @@ algo({
     const snap = (line, msg, x = {}) => {
       const nc = {}; vis.forEach(v => nc[v] = "vis"); if (x.j) nc[x.j] = "sel";
       const ec = {}; (x.cand || []).forEach(e => ec[edgeKey(e.u, e.v)] = "cand"); T.forEach(e => ec[edgeKey(e.u, e.v)] = "tree"); if (x.pick) ec[edgeKey(x.pick.u, x.pick.v)] = "cur";
-      S.push({ line, msg, g, pos, nc, ec, vars: [["T", T.map(e => `{${e.u},${e.v}}`).join(" ") || "∅"], ["משקל T", total]] });
+      S.push({ line, msg, g, pos, nc, ec, vars: [["T", T.map(e => `{${sortIds([e.u, e.v]).join(",")}}`).join(" ") || "∅"], ["משקל T", total]] });
     };
     snap([1, 2], `כל הצמתים "not visited", ו-${c("T = ∅")}.`);
     vis.add(s);
     snap(3, `מסמנים את ${c(s)} כ-"visited". מכאן העץ יגדל.`);
     while (vis.size < g.nodes.length) {
       const cand = g.edges.filter(e => vis.has(e.u) !== vis.has(e.v));
-      if (!cand.length) { snap(4, `<b>הגרף לא קשיר:</b> אין קשת מהצמתים ב-T לצמתים ${c(g.nodes.filter(v => !vis.has(v)).join(", "))}, ולכן אין עץ פורש.`); return S; }
-      snap(4, `יש עוד צמתים שלא ב-T. הקשתות שחוצות בין "visited" ל-"not visited" (מקווקו): ${c(cand.map(e => `{${e.u},${e.v}}:${e.w}`).join(", "))}.`, { cand });
+      if (!cand.length) { snap(4, `<b>הגרף לא קשיר:</b> אין קשת מהצמתים שהם "visited" לצמתים ${c(g.nodes.filter(v => !vis.has(v)).join(", "))}, ולכן אין עץ פורש.`); return S; }
+      snap(4, `יש עוד צמתים שהם "not visited". הקשתות שחוצות בין "visited" ל-"not visited" (מקווקו): ${c(cand.map(e => `{${sortIds([e.u, e.v]).join(",")}}:${e.w}`).join(", "))}.`, { cand });
       const best = cand.reduce((a, b) => (MX ? b.w > a.w : b.w < a.w) ? b : a);
       const i = vis.has(best.u) ? best.u : best.v, j = vis.has(best.u) ? best.v : best.u;
-      snap([5, 6], `${MX ? "הכבדה" : "הקלה"} ביותר מביניהן היא ${c(`{${i},${j}}`)} עם משקל ${c(best.w)}.`, { cand, pick: best, j });
+      snap([5, 6], `${MX ? "הכבדה" : "הקלה"} ביותר מביניהן היא ${c(`{${sortIds([i, j]).join(",")}}`)} עם משקל ${c(best.w)}.`, { cand, pick: best, j });
       vis.add(j); T.push(best); total += best.w;
-      snap([7, 8], `מסמנים את ${c(j)} כ-"visited" ומוסיפים את ${c(`{${i},${j}}`)} ל-${c("T")}.`, { j });
+      snap([7, 8], `מסמנים את ${c(j)} כ-"visited" ומוסיפים את ${c(`{${sortIds([i, j]).join(",")}}`)} ל-${c("T")}.`, { j });
     }
-    snap(9, `<b>כל הצמתים ב-T.</b> העץ הפורש ה${MX ? "מקסימלי" : "מינימלי"} מכיל ${T.length} קשתות, והמשקל הכולל שלו הוא <b>${total}</b>.`);
+    snap(9, `<b>כל הצמתים הם "visited".</b> העץ הפורש ה${MX ? "מקסימלי" : "מינימלי"} מכיל ${T.length} קשתות, והמשקל הכולל שלו הוא <b>${total}</b>.`);
     return S;
   },
   render(st) { return gDraw(st.g, st.pos, st.nc, st.ec); },
@@ -1909,9 +1915,9 @@ const DIJ_NAIVE = ["Dijkstra(G=(V,E), s)", "  For each i ∈ V Do", "    Mark i 
 const DIJ_HEAP = ["Dijkstra(G=(V,E), s)", "  For each i ∈ V Do", "    Mark i as \"not visited\".", "    Set dist(i) = ∞ and father(i) = ⊥.", "  End For", "  Set dist(s) = 0.", "  Create Heap H with all vertices sorted according to dist().", "  While there exists a vertex \"not visited\" Do", "    i = H.Pop().", "    Mark i as \"visited\".", "    For each \"not visited\" j ∈ N(i) Do", "      If dist(i) + d(i,j) < dist(j) Then", "        dist(j) = dist(i) + d(i,j).", "        H.DecreaseKey(j,dist(j))", "        father(j) = i.", "      End If", "    End For", "  End While", "", "DecreaseKey(j, val)", "  H[Aux[j]] = val.", "  HeapifyUp(Aux[j])."];
 algo({
   id: "dijkstra", topic: "08", name: "האלגוריתם של Dijkstra",
-  tag: "מרחקים קצרים מ-s: בכל צעד מקבעים את הצומת הקרוב ביותר.", kw: "dijkstra דייקסטרה דיקסטרה מסלול קצר מרחק dist father ערימה decreasekey aux", src: "הרצאה 8, שקף 10",
-  intro: `<b>מה זה?</b> מציאת המרחק הקצר ביותר מצומת ${c("s")} לכל שאר הצמתים, בגרף מכוון עם משקלים <b>לא שליליים</b>. לכל צומת שומרים ${c("dist")}, המרחק הכי טוב שמצאנו עד עכשיו, ו-${c("father")}, מאיפה הגענו. בכל צעד בוחרים את הצומת שעוד לא ביקרנו בו עם ה-${c("dist")} הקטן ביותר. המרחק שלו כבר סופי, ומעדכנים דרכו את השכנים שלו.<br><b>עם ערימה (הרצאה 8, שקפים 34–38):</b> מחזיקים את כל הצמתים בערימת מינימום לפי ${c("dist")}, כך שמציאת הצומת הקרוב היא ${c("Pop")}. כש-${c("dist(j)")} קטן, עושים ${c("DecreaseKey")}: מוצאים את ${c("j")} בערימה בעזרת מערך העזר ${c("Aux")}, ומפעפעים אותו למעלה.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(n²)")}. עם ערימה ${c("O((n + m) lg n)")}.`,
-  opts: [{ key: "impl", label: "מימוש:", def: "naive", choices: [["naive", "רגיל", "שקף 7"], ["heap", "עם ערימה", "שקף 38"]] }],
+  tag: "מרחקים קצרים מ-s: בכל צעד מקבעים את הצומת הקרוב ביותר.", kw: "dijkstra דייקסטרה דיקסטרה מסלול קצר מרחק dist father ערימה decreasekey aux", src: "הרצאה 8",
+  intro: `<b>מה זה?</b> מציאת המרחק הקצר ביותר מצומת ${c("s")} לכל שאר הצמתים, בגרף מכוון עם משקלים <b>לא שליליים</b>. לכל צומת שומרים ${c("dist")}, המרחק הכי טוב שמצאנו עד עכשיו, ו-${c("father")}, מאיפה הגענו. בכל צעד בוחרים את הצומת שעוד לא ביקרנו בו עם ה-${c("dist")} הקטן ביותר. המרחק שלו כבר סופי, ומעדכנים דרכו את השכנים שלו.<br><b>עם ערימה:</b> מחזיקים את כל הצמתים בערימת מינימום לפי ${c("dist")}, כך שמציאת הצומת הקרוב היא ${c("Pop")}. כש-${c("dist(j)")} קטן, עושים ${c("DecreaseKey")}: מוצאים את ${c("j")} בערימה בעזרת מערך העזר ${c("Aux")}, ומפעפעים אותו למעלה.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(n²)")}. עם ערימה ${c("O((n + m) lg n)")}.`,
+  opts: [{ key: "impl", label: "מימוש:", def: "naive", choices: [["naive", "רגיל"], ["heap", "עם ערימה"]] }],
   code: o => o.impl === "heap" ? DIJ_HEAP : DIJ_NAIVE,
   legend: [["cur","i"],["cmp","j"],["done","מרחק סופי"],["e:tree","father"]],
   inputs: gInputs("1->2 3\n1->3 3\n1->4 1\n2->3 2\n3->2 2\n2->5 2\n2->6 4\n3->6 10\n4->3 1\n4->6 12\n4->7 9\n5->6 4\n6->7 2", { weighted: true, directed: true }),
@@ -1971,7 +1977,7 @@ algo({
         const cand = g.nodes.filter(v => !vis.has(v));
         i = cand.reduce((a, b) => dist[b] < dist[a] ? b : a);
         if (dist[i] === INF) { cand.forEach(v => vis.add(v)); snap([6, 7, 8], `לכל הצמתים שנשארו (${c(cand.join(", "))}) המרחק הוא ${c("∞")}: אין אליהם מסלול מ-${s}. הם מסומנים "visited" ולא משתנה כלום.`); break; }
-        snap([6, 7], `בין הצמתים שעוד לא ביקרנו בהם, ל-${c(i)} יש את ה-${c("dist")} הקטן ביותר: ${c(dist[i])}.${g.nodes.length > 1 ? ` (כדי למצוא אותו עברנו על ${cand.length} צמתים.)` : ""}`, { i });
+        snap([6, 7], `בין הצמתים שעוד לא ביקרנו בהם, ל-${c(i)} יש את ה-${c("dist")} הקטן ביותר: ${c(dist[i])}.${g.nodes.length > 1 ? ` (כדי למצוא אותו עברנו על ${nw(cand.length, "צומת אחד", "צמתים")}.)` : ""}`, { i });
       }
       vis.add(i);
       snap(L.mark, `מסמנים את ${c(i)} כ-"visited". המרחק שלו ${c(dist[i])} כבר סופי.`, { i });
@@ -2007,8 +2013,8 @@ algo({
 /* ---------- 09: bipartite matching ---------- */
 algo({
   id: "matching", topic: "09", name: "שידוך מקסימלי בגרף דו-צדדי",
-  tag: "מגדילים את השידוך שוב ושוב בעזרת מסלולי שיפור.", kw: "matching שידוך דו צדדי מסלול שיפור berge", src: "הרצאה 9, שקף 25",
-  intro: `<b>מה זה שידוך?</b> קבוצת קשתות ${c("M")} שאין לשתיים מהן צומת משותף. מחפשים שידוך עם כמה שיותר קשתות.<br><b>מסלול שיפור</b> הוא מסלול שמתחיל ונגמר בצמתים לא משודכים, והקשתות בו מתחלפות: לא ב-${c("M")}, ב-${c("M")}, לא ב-${c("M")}, וכן הלאה. אם "הופכים" את המסלול (${c("M ⊕ E(P)")}), השידוך גדל ב-1. לפי הלמה של Berge, אם אין מסלול שיפור, השידוך מקסימלי.<br><b>איך מוצאים מסלול שיפור?</b> בונים את ${c("H*(M)")}: קשתות שלא ב-${c("M")} מכוונים מ-${c("A")} ל-${c("B")}, קשתות ב-${c("M")} מכוונים מ-${c("B")} ל-${c("A")}, מוסיפים ${c("s")} עם קשתות לכל צומת לא משודך ב-${c("A")}, ו-${c("t")} עם קשתות מכל צומת לא משודך ב-${c("B")}. כל מסלול מ-${c("s")} ל-${c("t")} הוא מסלול שיפור. אפשר למצוא אותו עם BFS או עם DFS (בחרו למעלה).`,
+  tag: "מגדילים את השידוך שוב ושוב בעזרת מסלולי שיפור.", kw: "matching שידוך דו צדדי מסלול שיפור berge", src: "הרצאה 9",
+  intro: `<b>מה זה שידוך?</b> קבוצת קשתות ${c("M")} שאין לשתיים מהן צומת משותף. מחפשים שידוך עם כמה שיותר קשתות.<br><b>מסלול שיפור</b> הוא מסלול שמתחיל ונגמר בצמתים לא משודכים, והקשתות בו מתחלפות: לא ב-${c("M")}, ב-${c("M")}, לא ב-${c("M")}, וכן הלאה. אם "הופכים" את המסלול (${c("M ⊕ E(P)")}), השידוך גדל ב-1. לפי הלמה של Berge, אם אין מסלול שיפור, השידוך מקסימלי.<br><b>איך מוצאים מסלול שיפור?</b> בונים את ${c("H*(M)")}: קשתות שלא ב-${c("M")} מכוונות מ-${c("A")} ל-${c("B")}, קשתות ב-${c("M")} מכוונות מ-${c("B")} ל-${c("A")}, מוסיפים ${c("s")} עם קשתות לכל צומת לא משודך ב-${c("A")}, ו-${c("t")} עם קשתות מכל צומת לא משודך ב-${c("B")}. כל מסלול מ-${c("s")} ל-${c("t")} הוא מסלול שיפור. אפשר למצוא אותו עם BFS או עם DFS (בחרו למעלה).`,
   code: ["BipartiteMatching(G=(A∪B,E))", "  M = ∅.", "  While forever Do", "    Construct H*(M).", "    Compute s,t-path P* in H*(M).", "    If P* = ∅ Return M.", "    P = P* \\ {s,t}.", "    M = M ⊕ E(P).", "  End While."],
   legend: [["e:match","בשידוך M"],["e:path","מסלול שיפור"]],
   opts: [{ ...PATHOPT, def: "BFS" }],
@@ -2049,7 +2055,7 @@ algo({
       const P = path.slice(1, -1);
       const add = [], rem = [];
       for (let k = 0; k + 1 < P.length; k++) { const a = A.includes(P[k]) ? P[k] : P[k + 1], b = a === P[k] ? P[k + 1] : P[k]; (M.has(mk(a, b)) ? rem : add).push(mk(a, b)); }
-      snap(6, `מורידים את ${c("s")} ו-${c("t")}, ונשאר מסלול השיפור ${c("P = " + P.join(" – "))}. הוא מתחיל ונגמר בצמתים לא משודכים, ויש בו ${add.length} קשתות שלא ב-${c("M")} ו-${rem.length} קשתות ב-${c("M")}.`, { path: P });
+      snap(6, `מורידים את ${c("s")} ו-${c("t")}, ונשאר מסלול השיפור ${c("P = " + P.join(" – "))}. הוא מתחיל ונגמר בצמתים לא משודכים, ויש בו ${nw(add.length, "קשת אחת", "קשתות")} שלא ב-${c("M")} ו-${nw(rem.length, "קשת אחת", "קשתות")} ב-${c("M")}.`, { path: P });
       rem.forEach(k => M.delete(k)); add.forEach(k => M.add(k));
       snap(7, `${c("M = M ⊕ E(P)")}: קשתות המסלול שלא היו בשידוך נכנסות אליו, ואלה שהיו בו יוצאות. ${rem.length ? `יצאו ${c(rem.map(k => `{${k.replace("~", ",")}}`).join(" "))}, ` : ""}נכנסו ${c(add.map(k => `{${k.replace("~", ",")}}`).join(" "))}. השידוך גדל ב-1, ל-${M.size}.`, { path: P });
     }
@@ -2070,12 +2076,12 @@ algo({
 /* ---------- 10: Ford-Fulkerson ---------- */
 algo({
   id: "fordfulkerson", topic: "10", name: "האלגוריתם של פורד-פולקרסון וחתך מינימלי",
-  tag: "מזרימים לאורך מסלולי שיפור ברשת השיורית, עד שאין עוד.", kw: "ford fulkerson פורד פולקרסון זרימה מקסימלית חתך מינימלי רשת שיורית", src: "הרצאה 10, שקף 29",
+  tag: "מזרימים לאורך מסלולי שיפור ברשת השיורית, עד שאין עוד.", kw: "ford fulkerson פורד פולקרסון זרימה מקסימלית חתך מינימלי רשת שיורית", src: "הרצאה 10",
   intro: `<b>מה זו זרימה?</b> לכל קשת יש <b>קיבולת</b> ${c("c")}, וכמות הזרימה ${c("f")} עליה צריכה להיות בין 0 ל-${c("c")}. בכל צומת חוץ מ-${c("s")} ו-${c("t")}, מה שנכנס שווה למה שיוצא. מחפשים זרימה מקסימלית מ-${c("s")} ל-${c("t")}.<br><b>הרשת השיורית ${c("Gf")}</b> אומרת כמה עוד אפשר להזרים על כל קשת (${c("c − f")} קדימה), ועל כמה אפשר "להתחרט" (${c("f")} אחורה).<br><b>פורד-פולקרסון:</b> כל עוד יש מסלול מ-${c("s")} ל-${c("t")} ב-${c("Gf")}, מגדילים את הזרימה לאורכו לפי צוואר הבקבוק, כלומר הקיבולת הקטנה ביותר במסלול. (את המסלול אפשר למצוא עם BFS או עם DFS. בחרו למעלה וספרו סיבובים.)<br><b>חתך מינימלי:</b> בסוף, ${c("S")} הם הצמתים שאפשר להגיע אליהם מ-${c("s")} ב-${c("Gf")}. הקשתות מ-${c("S")} ל-${c("T")} הן חתך שהקיבולת שלו שווה לזרימה, ולכן זרימה מקסימלית = חתך מינימלי.`,
   code: ["MaximumFlow(G=(V,E), s,t ∈ V, c: E → Q+)", "  Initialize f to have 0 flow on all edges of G.", "  While forever Do", "    Construct Gf.", "    Compute path P in Gf from s to t.", "    If P = ∅ Return f.", "    Increase f according to P.", "  End While.", "", "Minimum cut:", "  S = the vertices reachable from s in Gf,  T = V \\ S."],
   legend: [["e:flow","יש זרימה"],["e:path","המסלול ב-Gf"],["e:cut","קשתות החתך"],["S","S"],["T","T"]],
   opts: [{ ...PATHOPT, choices: [["BFS", "BFS", "אדמונדס-קרפ"], ["DFS", "DFS"]] }],
-  inputs: gInputs("1->2 5\n1->3 7\n1->4 4\n2->3 1\n3->2 1\n2->5 3\n3->4 2\n3->5 4\n3->6 5\n4->6 4\n5->6 1\n6->5 1\n5->7 9\n6->7 6", { weighted: true, directed: true, startLabel: "מקור s", extra: [{ key: "t", label: "יעד t", def: "7", size: 5 }] }),
+  inputs: gInputs("1->2 5\n1->3 7\n1->4 4\n2->3 1\n3->2 1\n2->5 3\n3->4 2\n3->5 4\n3->6 5\n4->6 4\n5->6 1\n6->5 1\n5->7 9\n6->7 6", { weighted: true, directed: true, wName: "הקיבולת", startLabel: "מקור s", extra: [{ key: "t", label: "יעד t", def: "7", size: 5 }] }),
   parse(i) {
     const o = gParse(i, { weighted: true, directed: true, negMsg: (u, v, w) => `אי אפשר לתת לקשת ${c(u + "->" + v)} קיבולת שלילית (${c(w)}). קיבולת היא כמה זרם יכול לעבור בקשת, ולכן היא תמיד 0 או יותר.` });
     const t = String(i.t).trim(); if (!o.g.nodes.includes(t)) throw `הצומת "${esc(t)}" לא מופיע בגרף.`;
@@ -2105,7 +2111,7 @@ algo({
         snap(5, `אין מסלול מ-${c("s")} ל-${c("t")} ב-${c("Gf")}, אז הזרימה מקסימלית. <b>ערך הזרימה: ${value}</b>, אחרי ${it - 1} סיבובי שיפור עם ${input.__opt.pm}.`, { R });
         const cutE = g.edges.filter(e => Sset.includes(e.u) && Tset.includes(e.v));
         const cutCap = cutE.reduce((a, e) => a + e.w, 0);
-        snap(10, `החתך: ${c("S = {" + sortIds(Sset).join(",") + "}")} הם הצמתים שאפשר להגיע אליהם מ-${s} ב-${c("Gf")}, ו-${c("T = {" + Tset.join(",") + "}")}. הקשתות מ-S ל-T (הקו המקווקו): ${c(cutE.map(e => `${e.u}→${e.v}:${e.w}`).join(", "))}. סכום הקיבולות שלהן הוא ${cutCap}, <b>בדיוק כמו ערך הזרימה</b>. לכן זה חתך מינימלי.`, { R, cut: { S: Sset, edges: cutE.map(e => e.u + ">" + e.v) } });
+        snap(10, `החתך: ${c("S = {" + sortIds(Sset).join(",") + "}")} הם הצמתים שאפשר להגיע אליהם מ-${s} ב-${c("Gf")}, ו-${c("T = {" + Tset.join(",") + "}")}. ${cutE.length ? `הקשתות מ-S ל-T (הקו המקווקו): ${c(cutE.map(e => `${e.u}→${e.v}:${e.w}`).join(", "))}.` : "אין קשתות מ-S ל-T, ולכן הקיבולת של החתך היא 0,"}${cutE.length ? ` סכום הקיבולות שלהן הוא ${cutCap},` : ""} <b>בדיוק כמו ערך הזרימה</b>. לכן זה חתך מינימלי.`, { R, cut: { S: Sset, edges: cutE.map(e => e.u + ">" + e.v) } });
         break;
       }
       const path = []; for (let v = t; v !== null; v = par[v]) path.unshift(v);
@@ -2159,7 +2165,7 @@ function ccTable(nodes, vis, comp, ptr, { removed } = {}) {
 
 function ccRun(input, recit) {
   const { g } = input, nodes = g.nodes.slice();
-  const pos = gPos(g, null, input, PRE.cc), S = [];
+  const pos = gPos(g, g.nodes[0], input, PRE.cc), S = [];
   const vis = {}, comp = {}, tree = {}, removed = new Set();
   let counter = 1, ptr = null, last = [];
   const snap = (line, msg, x = {}) => {
@@ -2220,7 +2226,7 @@ function ccRun(input, recit) {
 
 algoAfter("dfs", {
   id: "cc", topic: "06", name: "מציאת רכיבי קשירות (הרצאה)",
-  tag: "מריצים DFS מכל צומת שעוד לא ביקרנו בו, וכל ריצה מגלה רכיב אחד.", kw: "רכיבי קשירות רכיב קשירות connected components קשיר dfs visited counter", src: "הרצאה 6, שקפים 30–32",
+  tag: "מריצים DFS מכל צומת שעוד לא ביקרנו בו, וכל ריצה מגלה רכיב אחד.", kw: "רכיבי קשירות רכיב קשירות connected components קשיר dfs visited counter", src: "הרצאה 6",
   intro: `<b>מה זה רכיב קשירות?</b> קבוצה של צמתים שיש מסלול בין כל שניים מהם, ושאי אפשר להוסיף לה עוד צומת בלי לשבור את זה.<br><b>הרעיון:</b> ${c("DFS")} מצומת ${c("s")} מגיע בדיוק לכל הצמתים ברכיב של ${c("s")}. לכן מריצים ${c("DFS")} מצומת שעוד לא ביקרנו בו, נותנים לכל מה שהוא גילה את אותו מספר רכיב (${c("Counter")}), מגדילים את ${c("Counter")}, וחוזרים על זה עד שאין צמתים "non-visited".<br><b>איך מוצאים מהר את הצומת הבא?</b> עוברים על מערך ${c("visited")} עם מצביע שרק מתקדם קדימה (החץ ▼). בסך הכל הוא עובר על המערך פעם אחת, כלומר ${c("O(n)")}. <b>זמן ריצה:</b> ${c("O(n + m)")}.`,
   code: ["ConnectedComponents(G=(V,E))", "  Counter = 1.", "  Mark all vertices i ∈ V as \"non-visited\".", "  While there exists a \"non-visited\" s ∈ V Do", "    DFS(G,s).", "    For each i ∈ V marked \"visited\" by the DFS do", "      Component(i) = counter.", "    End For.", "    Counter = Counter + 1.", "  End While."],
   legend: [["idle", "non-visited"], ["cur", "ה-DFS נמצא כאן"], ["vis", "visited, עוד בלי מספר רכיב"], ["k1", "רכיב 1"], ["k2", "רכיב 2"], ["k3", "רכיב 3"]],
@@ -2240,7 +2246,7 @@ algoAfter("dfs", {
 algoAfter("cc", {
   id: "cc2", topic: "06", name: "מציאת רכיבי קשירות (תרגול)",
   tag: "אותו רעיון, אבל אחרי כל DFS מוחקים מהגרף את מה שהוא גילה.", kw: "רכיבי קשירות רכיב קשירות connected components תרגול ערים כבישים מחיקה dfs", src: "תרגול 6, תרגיל 2",
-  intro: `<b>השאלה מהתרגול:</b> יש ${c("n")} ערים ו-${c("m")} כבישים דו-כיווניים. רוצים עיבוד מקדים בזמן ${c("O(n + m)")}, שאחריו עונים בזמן ${c("O(1)")} על "אפשר להגיע מעיר a לעיר b?".<br><b>הרעיון:</b> אפשר להגיע מ-a ל-b בדיוק כשהן באותו רכיב קשירות. כל עוד נשארו צמתים בגרף, בוחרים צומת כלשהו ${c("s")}, מריצים ממנו ${c("DFS")}, נותנים לכל מה שהתגלה את המספר ${c("Counter")}, <b>ומוחקים אותם מהגרף</b>. כך לא צריך מערך ${c("visited")} שעובר בין הריצות: מה שנשאר בגרף הוא בדיוק מה שעוד לא שייך לרכיב.<br><b>ההבדל מההרצאה:</b> בהרצאה הצמתים נשארים בגרף ומסומנים "visited", ומצביע עובר על המערך כדי למצוא את הבא. כאן פשוט מוחקים. <b>זמן ריצה:</b> כל צומת וכל קשת נבדקים פעם אחת, ${c("O(n + m)")}.<br><b>בסוף:</b> עונים על שאלה בבדיקה ${c("Component(a) = Component(b)")}.`,
+  intro: `<b>השאלה מהתרגול:</b> יש ${c("n")} ערים ו-${c("m")} כבישים דו-כיווניים. רוצים עיבוד מקדים בזמן ${c("O(n + m)")}, שאחריו עונים בזמן ${c("O(1)")} על "אפשר להגיע מעיר a לעיר b?".<br><b>הרעיון:</b> אפשר להגיע מ-a ל-b בדיוק כשהן באותו רכיב קשירות. כל עוד נשארו צמתים בגרף, בוחרים צומת כלשהו ${c("s")}, מריצים ממנו ${c("DFS")}, נותנים לכל מה שהתגלה את המספר ${c("Counter")}, <b>ומוחקים אותם מהגרף</b>. כך לא צריך מערך ${c("visited")} שעובר בין הריצות: מה שנשאר בגרף הוא בדיוק מה שעוד לא שייך לרכיב.<br><b>ההבדל מההרצאה:</b> בהרצאה הצמתים נשארים בגרף ומסומנים "visited", ומצביע עובר על המערך כדי למצוא את הבא. כאן פשוט מוחקים. <b>זמן ריצה:</b> כל צומת וכל קשת נבדקים פעם אחת, ${c("O(n + m)")}. כדי שזה יהיה ${c("O(n + m)")}, אחרי כל ${c("DFS")} עוברים רק על הצמתים שהוא גילה (למשל רשימה שה-${c("DFS")} בונה תוך כדי), ולא על כל ${c("V")}.<br><b>בסוף:</b> עונים על שאלה בבדיקה ${c("Component(a) = Component(b)")}.`,
   code: ["ConnectedComponents(G = (V, E))", "  Counter = 1.", "  while ∃ s ∈ V do", "    DFS(G, s)", "    for v ∈ V do", "      if v was visited by DFS then", "        Component(v) = Counter", "        Delete v from G.", "    Counter = Counter + 1."],
   legend: [["idle", "עוד בגרף, בלי רכיב"], ["cur", "ה-DFS נמצא כאן"], ["vis", "התגלה ב-DFS הנוכחי"], ["k1", "רכיב 1"], ["k2", "רכיב 2"], ["k3", "רכיב 3"]],
   inputs: gInputs(L6CC, { start: null }),
@@ -2267,7 +2273,7 @@ function findCover(g, k) {
 }
 algo({
   id: "vc2sat", topic: "11", name: "רדוקציה מכיסוי צמתים ל-SAT",
-  tag: "בונים נוסחה שספיקה בדיוק כשיש כיסוי צמתים בגודל k.", kw: "vertex cover sat כיסוי צמתים רדוקציה", src: "הרצאה 11, שקף 40",
+  tag: "בונים נוסחה שספיקה בדיוק כשיש כיסוי צמתים בגודל k.", kw: "vertex cover sat כיסוי צמתים רדוקציה", src: "הרצאה 11",
   intro: `<b>כיסוי צמתים:</b> בהינתן גרף ${c("G")} ומספר ${c("k")}, האם יש קבוצה של ${c("k")} צמתים כך שכל קשת נוגעת לפחות באחד מהם?<br><b>הרדוקציה:</b> בונים בזמן פולינומי נוסחת CNF ${c("φ")}, כך ש-${c("φ")} ספיקה <b>אם ורק אם</b> ל-${c("G")} יש כיסוי בגודל ${c("k")}. המשתנה ${c("x_{i,p}")} אומר "הצומת ${c("i")} הוא הצומת מספר ${c("p")} בכיסוי".<br>פסוקיות ${c("A")}: לכל מקום ${c("p")} נבחר לכל היותר צומת אחד. פסוקיות ${c("B")}: כל קשת מכוסה.<br><b>זמן הבנייה:</b> ${c("O(n²k) + O(mk) = O(n³)")}.`,
   codeHe: true,
   code: ["קלט: גרף `G=(V={1,…,n},E)` ומספר `k`.", "משתנים: `x(i,p)` לכל `i∈{1,…,n}` ו-`p∈{1,…,k}` (סה״כ `nk` משתנים).", "לכל `p∈{1,…,k}` ולכל `i<j`:", "`A(i,j,p) = (¬x(i,p) ∨ ¬x(j,p))`", "(שני צמתים שונים לא יכולים להיות שניהם הצומת ה-`p` בכיסוי)", "לכל קשת `(i,j)∈E`:", "`B(i,j) = (x(i,1) ∨ … ∨ x(i,k) ∨ x(j,1) ∨ … ∨ x(j,k))`", "(איזשהו צומת בכיסוי מכסה את הקשת)", "`φ = (∧ A(i,j,p)) ∧ (∧ B(i,j))`", "ל-`G` יש כיסוי צמתים בגודל `≤ k` ⇔ `φ` ספיקה."],
@@ -2348,7 +2354,7 @@ function parseCNF(text, { maxLen = 3, maxClauses = 5, maxVars = 4 } = {}) {
 const litS = l => (l.neg ? "¬" : "") + l.v;
 algo({
   id: "sat2vc", topic: "12", name: "הרדוקציה מ-3SAT לכיסוי צמתים",
-  tag: "משתנה = קשת, פסוקית = משולש, ו-k = 2m + n.", kw: "3sat vertex cover כיסוי צמתים רדוקציה np שלמה", src: "הרצאה 12, שקף 25",
+  tag: "משתנה = קשת, פסוקית = משולש, ו-k = 2m + n.", kw: "3sat vertex cover כיסוי צמתים רדוקציה np שלמה", src: "הרצאה 12",
   intro: `<b>המטרה:</b> להראות שכיסוי צמתים היא NP-שלמה, בעזרת רדוקציה <b>מ-3-SAT</b> אליה. בהינתן נוסחת 3-CNF ${c("φ")} עם ${c("n")} משתנים ו-${c("m")} פסוקיות, בונים גרף ${c("G")} ומספר ${c("k = 2m + n")}, כך ש-${c("φ")} ספיקה <b>אם ורק אם</b> ב-${c("G")} יש כיסוי צמתים בגודל לכל היותר ${c("k")}.<br><b>הרעיון:</b> כל משתנה הוא קשת ${c("x — ¬x")}, ובחירת צומת אחד ממנה היא בחירת ערך. כל פסוקית היא משולש, ומכיסוי של משולש צריך לבחור 2 מ-3 צמתים. הצומת שלא נבחר במשולש הוא הליטרל ש"מספק" את הפסוקית.<br><b>זמן הבנייה:</b> ${c("O(m + n)")}.`,
   codeHe: true,
   code: ["קלט: נוסחת 3-CNF `φ` עם משתנים `x1,…,xn` ופסוקיות `C1,…,Cm`.", "כל משתנה `xi` מיוצג ע״י קשת בין הצמתים `xi` ו-`¬xi`.", "כל פסוקית `Cj` מיוצגת ע״י משולש.", "מחברים את הצומת ה-`r` במשולש של `Cj` לצומת של הליטרל ה-`r` ב-`Cj`.", "אם ב-`Cj` פחות משלושה ליטרלים – מחברים את הצמתים הנותרים", "במשולש אל הליטרל האחרון ב-`Cj`.", "`k = 2m + n`", "`φ` ספיקה ⇔ ב-`G` יש כיסוי צמתים בגודל לכל היותר `k`."],
@@ -2423,7 +2429,7 @@ function findPathK(g, s, t, k) {
 }
 algo({
   id: "longpath2sat", topic: "11", name: "רדוקציה ממסלול ארוך ל-SAT",
-  tag: "בונים נוסחה שספיקה בדיוק כשיש מסלול פשוט מ-s ל-t עם k קשתות.", kw: "long path sat מסלול ארוך רדוקציה np", src: "הרצאה 11, שקף 30",
+  tag: "בונים נוסחה שספיקה בדיוק כשיש מסלול פשוט מ-s ל-t עם k קשתות.", kw: "long path sat מסלול ארוך רדוקציה np", src: "הרצאה 11",
   intro: `<b>מסלול ארוך:</b> בהינתן גרף ${c("G")}, צמתים ${c("s")} ו-${c("t")} ומספר ${c("k")}: האם יש מסלול פשוט מ-${c("s")} ל-${c("t")} באורך ${c("k")}?<br><b>הרדוקציה:</b> מסלול באורך ${c("k")} עובר דרך ${c("k+1")} צמתים, אז בוחרים צומת לכל מקום ${c("p")} במסלול. המשתנה ${c("x(i,p)")} אומר "הצומת ${c("i")} הוא הצומת מספר ${c("p")} במסלול".<br>${c("A")}: בכל מקום יש צומת. ${c("B")}: אותו צומת לא מופיע פעמיים. ${c("C")}: שני צמתים בלי קשת ביניהם לא באים אחד אחרי השני. ובנוסף ${c("s")} ראשון ו-${c("t")} אחרון.<br><b>זמן הבנייה:</b> ${c("O(n³)")}.`,
   codeHe: true,
   code: ["קלט: גרף `G=(V={1,…,n},E)`, צמתים `s,t` ומספר `k`.", "משתנים: `x(i,p)` לכל `i∈{1,…,n}` ו-`p∈{1,…,k+1}`.", "לכל `p`: `A(p) = (x(1,p) ∨ … ∨ x(n,p))`", "(איזשהו צומת נבחר להיות צומת מספר `p` במסלול)", "לכל `i` ולכל `p<q`: `B(i,p,q) = (¬x(i,p) ∨ ¬x(i,q))`", "(צומת לא יכול להיות גם במקום `p` וגם במקום `q`)", "לכל `(i,j)∉E` ולכל `p`: `C(i,j,p) = (¬x(i,p) ∨ ¬x(j,p+1))`", "(צמתים לא מחוברים לא יכולים להיות סמוכים במסלול)", "`φ = (∧A) ∧ (∧B) ∧ (∧C) ∧ x(s,1) ∧ x(t,k+1)`", "ל-`G` יש מסלול פשוט מ-`s` ל-`t` באורך `k` ⇔ `φ` ספיקה."],
@@ -2480,7 +2486,7 @@ algo({
 /* ---------- 12: SAT -> 3SAT ---------- */
 algoBefore("sat2vc", {
   id: "sat23sat", topic: "12", name: "הרדוקציה מ-SAT ל-3SAT",
-  tag: "כל פסוקית ארוכה הופכת לשרשרת של פסוקיות עם 3 ליטרלים, בעזרת משתנים חדשים y.", kw: "sat 3sat 3-sat רדוקציה np שלמה פסוקית ארוכה", src: "הרצאה 12, שקף 17",
+  tag: "כל פסוקית ארוכה הופכת לשרשרת של פסוקיות עם 3 ליטרלים, בעזרת משתנים חדשים y.", kw: "sat 3sat 3-sat רדוקציה np שלמה פסוקית ארוכה", src: "הרצאה 12",
   intro: `<b>3-SAT:</b> בעיית SAT שבה בכל פסוקית יש לכל היותר 3 ליטרלים. כדי להראות שהיא NP-שלמה, עושים רדוקציה <b>מ-SAT</b> אליה.<br><b>הרעיון:</b> פסוקית ארוכה ${c("(α1 ∨ α2 ∨ … ∨ αk)")} מוחלפת בשרשרת ${c("(α1 ∨ α2 ∨ y1) ∧ (α3 ∨ ¬y1 ∨ y2) ∧ … ∧ (αk-1 ∨ αk ∨ ¬yk-3)")}. כל ${c("y")} "מעביר את האחריות" לפסוקית הבאה בשרשרת. אם אחד הליטרלים המקוריים נכון, אפשר לבחור ערכים ל-${c("y")} כך שכל השרשרת מתקיימת. ואם כולם שקריים, משתני ה-${c("y")} לבדם לא יכולים לספק את כל השרשרת.<br><b>זמן הבנייה:</b> ${c("O(k)")} לכל פסוקית, ובסך הכול ${c("O(mn)")}.`,
   codeHe: true,
   code: ["קלט: נוסחת CNF `φ`.", "פסוקית עם לכל היותר 3 ליטרלים – נשארת כמו שהיא.", "פסוקית `C = (α1 ∨ α2 ∨ … ∨ αk)` עם `k > 3` מוחלפת ב-`Φ(C)`:", "`(α1 ∨ α2 ∨ y1) ∧ (α3 ∨ ¬y1 ∨ y2) ∧ …`", "`∧ (αi ∨ ¬yi-2 ∨ yi-1) ∧ …`", "`∧ (αk-1 ∨ αk ∨ ¬yk-3)`", "משתני ה-`y` שונים בכל פסוקית.", "הרחבת השמה: אם `C` מסופקת ע״י `α1` או `α2` – כל `y = 0`.", "אם ע״י `αk-1` או `αk` – כל `y = 1`.", "אחרת, ע״י `αi`: `y1…yi-2 = 1`, `yi-1…yk-3 = 0`.", "`φ` ספיקה ⇔ `φ'` ספיקה."],
@@ -2491,12 +2497,12 @@ algoBefore("sat2vc", {
     const { clauses, vars } = input, S = [], out = [];
     let yc = 0;
     const snap = (line, msg, x = {}) => S.push({ line, msg, clauses, out: clauses.length ? out.map(o => ({ ...o })) : [], ...x });
-    snap(0, `הנוסחה: ${clauses.length} פסוקיות. נעבור עליהן אחת-אחת.`);
+    snap(0, `הנוסחה: ${nw(clauses.length, "פסוקית אחת", "פסוקיות")}. ${clauses.length === 1 ? "נבדוק אותה." : "נעבור עליהן אחת-אחת."}`);
     const chains = [];
     clauses.forEach((cl, j) => {
       if (cl.length <= 3) { out.push({ lits: cl.map(litS), src: j }); snap(1, `בפסוקית ${j + 1} יש ${cl.length} ליטרלים, אז היא נשארת כמו שהיא.`, { cur: j, newIdx: out.length - 1 }); chains.push(null); return; }
       const k = cl.length, ys = Array.from({ length: k - 3 }, () => "y" + (++yc)), L = cl.map(litS), chain = [];
-      snap(2, `בפסוקית ${j + 1} יש ${k} ליטרלים, יותר מ-3. מחליפים אותה בשרשרת של ${k - 2} פסוקיות עם ${k - 3} משתנים חדשים: ${c(ys.join(", "))}.`, { cur: j });
+      snap(2, `בפסוקית ${j + 1} יש ${k} ליטרלים, יותר מ-3. מחליפים אותה בשרשרת של ${k - 2} פסוקיות עם ${nw(k - 3, "משתנה חדש אחד", "משתנים חדשים")}: ${c(ys.join(", "))}.`, { cur: j });
       for (let r = 0; r < k - 2; r++) {
         let lits, line;
         if (r === 0) { lits = [L[0], L[1], ys[0]]; line = 3; }
@@ -2507,7 +2513,7 @@ algoBefore("sat2vc", {
       }
       chains.push({ ys, chain });
     });
-    snap(6, `<b>הנוסחה החדשה מוכנה:</b> ${out.length} פסוקיות, ובכל אחת לכל היותר 3 ליטרלים.`);
+    snap(6, `<b>הנוסחה החדשה מוכנה:</b> ${nw(out.length, "פסוקית אחת", "פסוקיות")}, ובכל אחת לכל היותר 3 ליטרלים.`);
     let a = null, best = -1;
     for (let mask = 0; mask < (1 << vars.length); mask++) {
       const t = {}; vars.forEach((v, i) => t[v] = !!(mask & (1 << i)));
@@ -2540,14 +2546,14 @@ algoBefore("sat2vc", {
       return `<span data-k="n${i}" style="background:${bg};color:${fg}">(${o.lits.map(l => esc(l)).join(" ∨ ")})</span>`;
     }).join("");
     const vals = st.val ? `<div class="chips" data-k="vals" style="justify-content:center;margin-top:12px">${Object.entries(st.val).map(([k, v]) => `<span class="chip"><span>${esc(k)}</span><b>${v}</b></span>`).join("")}</div>` : "";
-    return top + `<div class="sublabel">φ' (3-CNF): ${st.out.length} פסוקיות</div><div class="listbox" data-k="out" style="gap:6px">${outs || "<em>(עוד ריק)</em>"}</div>` + vals;
+    return top + `<div class="sublabel">φ' (3-CNF): ${nw(st.out.length, "פסוקית אחת", "פסוקיות")}</div><div class="listbox" data-k="out" style="gap:6px">${outs || "<em>(עוד ריק)</em>"}</div>` + vals;
   },
 });
 
 /* ---------- 12: 3SAT -> Long path ---------- */
 algo({
   id: "sat2longpath", topic: "12", name: "הרדוקציה מ-3SAT למסלול ארוך",
-  tag: "כל משתנה הוא \"שביל\" שאפשר לעבור בשני כיוונים, וכל פסוקית היא צומת שמחייב עקיפה.", kw: "3sat long path מסלול ארוך המילטוני רדוקציה np שלמה", src: "הרצאה 12, שקף 41",
+  tag: "כל משתנה הוא \"שביל\" שאפשר לעבור בשני כיוונים, וכל פסוקית היא צומת שמחייב עקיפה.", kw: "3sat long path מסלול ארוך המילטוני רדוקציה np שלמה", src: "הרצאה 12",
   intro: `<b>המטרה:</b> להראות שמסלול ארוך היא NP-שלמה, ברדוקציה מ-3SAT. בהינתן ${c("φ")} עם ${c("n")} משתנים ו-${c("m")} פסוקיות, בונים גרף מכוון ${c("G")} ומספר ${c("k")} כך ש-${c("φ")} ספיקה ⇔ יש ב-${c("G")} מסלול פשוט מ-${c("s")} ל-${c("t")} באורך ${c("k")}.<br><b>הרעיון:</b> כל משתנה הוא שביל של ${c("m")} קשתות, עם קשתות לשני הכיוונים. מעבר משמאל לימין פירושו ${c("x = 1")}, ומימין לשמאל ${c("x = 0")}. כל פסוקית ${c("Cj")} היא צומת שמחובר לקשת מספר ${c("j")} בשבילים של המשתנים שלה. ${c("k")} גדול מספיק כדי לחייב מסלול שעובר בכל הצמתים, כולל כל הפסוקיות. זה אפשרי רק אם ההשמה מספקת את כולן.`,
   codeHe: true,
   code: ["קלט: נוסחת 3-CNF `φ` עם משתנים `x1,…,xn` ופסוקיות `C1,…,Cm`.", "כל משתנה `xi` מיוצג ע״י מסלול באורך `m` (קשתות לשני הכיוונים).", "כיוון ← יתאים להשמה `xi = 0`, וכיוון → להשמה `xi = 1`.", "משרשרים את מסלולי המשתנים, ומוסיפים צומת `s` וצומת `t`.", "כל פסוקית `Cj` מיוצגת ע״י צומת בודד.", "אם `xi` מופיע ב-`Cj` בלי `¬` – מחברים את `Cj` לקשת מספר `j` בכיוון →.", "אם `xi` מופיע ב-`Cj` עם `¬` – מחברים את `Cj` לקשת מספר `j` בכיוון ←.", "מספר הצמתים: `n(m+1) + m + 2`.", "`k = (n+1)(m+1)` – מסלול שעובר בכל צמתי הגרף.", "`φ` ספיקה ⇔ יש ב-`G` מסלול פשוט מ-`s` ל-`t` באורך `k`."],
