@@ -254,6 +254,10 @@ header h1 span{color:var(--muted)!important}
 .search input:focus{background:#fff!important;border-color:var(--wine)!important;outline:0!important}
 #menuBtn{background:var(--soft)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
 body.home nav{display:none}
+body.home #menuBtn{display:block;position:relative;z-index:40}
+body.home nav.open{display:block;position:fixed;top:0;bottom:0;right:0;z-index:30;box-shadow:-10px 0 30px rgba(29,43,83,.2);padding-top:66px;width:min(300px,86vw)}
+body.home #backdrop.open{display:block}
+body.home.navopen #menuBtn{background:var(--wine)!important;color:#fff!important}
 body.home #main{background:#fff}
 #welcome{max-width:1080px;margin:0 auto;padding-top:2vh}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:center;min-height:52vh}
@@ -284,8 +288,8 @@ body.home #main{background:#fff}
 .tiles button:hover .dot{transform:scale(1.6)}
 .tiles button.in{animation:rise .5s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media (max-width:860px){.hero{grid-template-columns:1fr;min-height:0}.hero-fig{order:-1}.hero p{max-width:none}body.home #menuBtn{display:none}}
-@media (max-width:760px){body.home #menuBtn{display:none}}
+@media (max-width:860px){.hero{grid-template-columns:1fr;min-height:0}.hero-fig{order:-1}.hero p{max-width:none}}
+@media (max-width:760px){}
 .ged{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px;margin-bottom:6px}
 .ged-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ged-t{font-weight:700;color:var(--ink)}
