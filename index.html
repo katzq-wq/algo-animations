@@ -325,6 +325,7 @@ body.home #main{background:#fff}
 @media (max-width:760px){.cct{border-spacing:1px}.cct td.v{min-width:0;padding:2px 1px;font-size:11px}.cct td.h{font-size:10px;padding:2px 1px;white-space:nowrap}.cct td.v.gone{font-size:9px;letter-spacing:-.2px}.cct td.arrow{font-size:11px}}
 footer.site p{margin:4px auto;max-width:80ch;line-height:1.6}footer.site .disc{color:var(--ink);font-size:14.5px}footer.site a{color:var(--wine);font-weight:600}
 </style>
+<script data-goatcounter="https://algo-bgu.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <header>
@@ -667,6 +668,11 @@ function goHome() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
   $("main").scrollTop = 0;
 }
+/* anonymous visit count per animation (GoatCounter, no cookies) */
+function countView(a) {
+  const send = () => { try { window.goatcounter.count({ path: "/" + a.id, title: a.name }); } catch (e) {} };
+  if (window.goatcounter && window.goatcounter.count) send(); else window.addEventListener("load", () => setTimeout(send, 300), { once: true });
+}
 function go2(id) { openAlgo(id); $("nav").classList.remove("open"); $("backdrop").classList.remove("open"); document.body.classList.remove("navopen"); try { history.replaceState(null, "", "#" + id); } catch (e) {} }
 function toggle(btn, box, on) { const v = on !== undefined ? on : box.hidden; box.hidden = !v; btn.setAttribute("aria-expanded", String(v)); }
 function openAlgo(id) {
@@ -699,6 +705,7 @@ function openAlgo(id) {
   $("main").scrollTop = 0;
   run();
   var ged = mountEditor(a);
+  countView(a);
 }
 function codeOf() { return typeof cur.code === "function" ? cur.code(OPT) : cur.code; }
 function renderCode() {
