@@ -1941,15 +1941,16 @@ algo({
 /* ---------- 07: Prim ---------- */
 algo({
   id: "prim", topic: "07", name: "האלגוריתם של Prim",
-  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim פרים עץ פורש מינימלי mst", src: "הרצאה 7",
-  intro: `<b>מה זה עץ פורש מינימלי?</b> קבוצת קשתות שמחברת את כל הצמתים, בלי מעגלים, כך שסכום המשקלים הוא הקטן ביותר האפשרי.<br><b>הרעיון של Prim:</b> מתחילים מצומת אחד ומגדלים עץ. בכל צעד מסתכלים על כל הקשתות שמחברות צומת שכבר בעץ ("visited") לצומת שעוד לא בעץ, ומוסיפים את <b>הקלה ביותר</b> מביניהן.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(nm)")}, ועם ערימה ${c("O(m lg n)")}.`,
-  opts: [{ key: "mx", label: "עץ פורש:", def: false, choices: [[false, "מינימלי", "כמו בהרצאה"], [true, "מקסימלי"]] }],
-  code: o => ["Prim(G=(V,E))", "  Initially, all vertices are marked \"not visited\".", "  T = ∅.", "  Mark arbitrary vertex as \"visited\".", "  While there exists a vertex \"not visited\" Do", `    Let {i,j} be the ${o.mx ? "maximum" : "minimum"} weight edge between`, "        \"visited\" vertices i and \"not visited\" vertices j.", "    Mark j as \"visited\".", "    Add {i,j} to T.", "  End While."],
+  tag: "מגדלים עץ: בכל צעד מוסיפים את הקשת הקלה שיוצאת ממנו.", kw: "prim פרים עץ פורש מינימלי mst ערימה heap poproot", src: "הרצאה 7",
+  intro: `<b>מה זה עץ פורש מינימלי?</b> קבוצת קשתות שמחברת את כל הצמתים, בלי מעגלים, כך שסכום המשקלים הוא הקטן ביותר האפשרי.<br><b>הרעיון של Prim:</b> מתחילים מצומת אחד ומגדלים עץ. בכל צעד מסתכלים על כל הקשתות שמחברות צומת שכבר בעץ ("visited") לצומת שעוד לא בעץ, ומוסיפים את <b>הקלה ביותר</b> מביניהן.<br><b>עם ערימה:</b> שומרים בערימה בינארית את הקשתות שיוצאות מהעץ, ממוינות לפי משקל. ככה הקשת הקלה ביותר תמיד בשורש, ומוציאים אותה ב-${c("PopRoot")}. אם שני הקצוות שלה כבר "visited", זורקים אותה ומוציאים את הבאה.<br><b>זמן ריצה:</b> במימוש פשוט ${c("O(nm)")}, ועם ערימה ${c("O(n + m lg m)")}.`,
+  opts: [{ key: "impl", label: "מימוש:", def: "naive", choices: [["naive", "רגיל"], ["heap", "עם ערימה"]] }, { key: "mx", label: "עץ פורש:", def: false, choices: [[false, "מינימלי", "כמו בהרצאה"], [true, "מקסימלי"]] }],
+  code: o => o.impl === "heap" ? PRIM_HEAP : ["Prim(G=(V,E))", "  Initially, all vertices are marked \"not visited\".", "  T = ∅.", "  Mark arbitrary vertex as \"visited\".", "  While there exists a vertex \"not visited\" Do", `    Let {i,j} be the ${o.mx ? "maximum" : "minimum"} weight edge between`, "        \"visited\" vertices i and \"not visited\" vertices j.", "    Mark j as \"visited\".", "    Add {i,j} to T.", "  End While."],
   legend: [["vis","בעץ"],["sel","נוסף עכשיו"],["e:cand","מועמדות"],["e:cur","הקלה ביותר"],["e:tree","ב-T"]],
   inputs: gInputs("1-2 2\n1-3 5\n1-4 4\n2-3 2\n2-5 7\n2-6 4\n3-4 1\n3-6 3\n4-6 4\n5-6 1\n5-7 5\n6-7 7", { weighted: true, startLabel: "הצומת הראשון" }),
   parse(i) { return gParse(i, { weighted: true }); },
   run(input) {
     const MX = input.__opt.mx;
+    if (input.__opt.impl === "heap") return primHeap(input, MX);
     const { g, s } = input;
     const pos = gPos(g, s, input, PRE.l7), S = [], vis = new Set(), T = [];
     let total = 0;
@@ -1974,8 +1975,63 @@ algo({
     snap(9, `<b>כל הצמתים הם "visited".</b> העץ הפורש ה${MX ? "מקסימלי" : "מינימלי"} מכיל ${T.length} קשתות, והמשקל הכולל שלו הוא <b>${total}</b>.`);
     return S;
   },
-  render(st) { return gDraw(st.g, st.pos, st.nc, st.ec); },
+  render(st) {
+    if (!st.heap) return gDraw(st.g, st.pos, st.nc, st.ec);
+    const h = st.heap, subs = h.A.map(e => `{${sortIds([e.u, e.v]).join(",")}}`);
+    return gDraw(st.g, st.pos, st.nc, st.ec) + `<div class="sublabel" style="margin-top:10px;font-weight:600;color:var(--ink)">הערימה H: כל צומת בה הוא קשת, ממוינת לפי המשקל (המספר בעיגול)</div>` +
+      `<div style="margin-top:16px">${drawHeapTree(h.A.map(e => e.w), h.last, h.hl, h.id, 620, 2, subs)}</div>`;
+  },
 });
+
+/* Prim with a binary heap of edges (lecture 7): each edge goes into the heap and out of it at most once */
+const PRIM_HEAP = ["Prim(G=(V,E))", "  Initially, all vertices are marked \"not visited\".", "  T = ∅.", "  Let H be an empty binary heap.", "  Mark arbitrary vertex i as \"visited\".", "  Add all edges {i,j} ∈ E to H.", "  While there exists a vertex \"not visited\" Do", "    {i,j} = H.PopRoot.", "    If i and j are both \"visited\" Then GoTo 7.", "    Add {i,j} to T.", "    Let x be the vertex \"not visited\" in {i,j}.", "    Mark x as \"visited\".", "    Add all edges {x,y} ∈ E with y \"not visited\" to H.", "  End While."];
+function primHeap(input, MX) {
+  const { g, s } = input;
+  const pos = gPos(g, s, input, PRE.l7), S = [], vis = new Set(), T = [];
+  const H = hnew([]); let total = 0;
+  const ek = e => `{${sortIds([e.u, e.v]).join(",")}}`;
+  const better = (a, b) => MX ? (a.w > b.w || (a.w === b.w && ek(a) < ek(b))) : (a.w < b.w || (a.w === b.w && ek(a) < ek(b)));
+  const up = i => { while (i > 0) { const p = Math.floor((i - 1) / 2); if (better(H.A[i], H.A[p])) { hswap(H, i, p); i = p; } else break; } };
+  const down = i => { for (;;) { let b = i; const l = 2 * i + 1, r = l + 1; if (l <= H.last && better(H.A[l], H.A[b])) b = l; if (r <= H.last && better(H.A[r], H.A[b])) b = r; if (b === i) return; hswap(H, i, b); i = b; } };
+  const push = e => { hpush(H, e); up(H.last); };
+  const pop = () => { const top = H.A[0]; hswap(H, 0, H.last); H.A.length = H.last; H.id.length = H.last; H.last--; if (H.last >= 0) down(0); return top; };
+  const snap = (line, msg, x = {}) => {
+    const nc = {}; vis.forEach(v => nc[v] = "vis"); if (x.j) nc[x.j] = "sel";
+    const ec = {}; for (let k = 0; k <= H.last; k++) ec[edgeKey(H.A[k].u, H.A[k].v)] = "cand";
+    T.forEach(e => ec[edgeKey(e.u, e.v)] = "tree"); if (x.pick) ec[edgeKey(x.pick.u, x.pick.v)] = "cur";
+    const hl = {}; (x.hl || []).forEach(k => hl[k] = "sel"); if (x.root) hl[0] = "cur";
+    S.push({ line, msg, g, pos, nc, ec, heap: { A: H.A.slice(0, H.last + 1), id: H.id.slice(0, H.last + 1), last: H.last, hl },
+      vars: [["T", T.map(ek).join(" ") || "∅"], ["משקל T", total], ["קשתות ב-H", H.last + 1]] });
+  };
+  const addAll = (x, line, first) => {
+    const es = g.edges.filter(e => (e.u === x || e.v === x) && (first || !vis.has(e.u === x ? e.v : e.u)));
+    const before = new Set(H.id.slice(0, H.last + 1));
+    es.forEach(push);
+    const fresh = []; for (let k = 0; k <= H.last; k++) if (!before.has(H.id[k])) fresh.push(k);
+    snap(line, es.length ? `מוסיפים ל-${c("H")} את ${es.length === 1 ? "הקשת" : "הקשתות"} של ${c(x)}${first ? "" : ` שמובילות לצמתים "not visited"`}: ${c(es.map(e => ek(e) + ":" + e.w).join(", "))}. בערימה ה${MX ? "כבדה" : "קלה"} ביותר תמיד בשורש.` : `אין ל-${c(x)} קשתות לצמתים "not visited", אז לא מוסיפים כלום.`, { hl: fresh });
+  };
+  snap([1, 2, 3], `כל הצמתים "not visited", ${c("T = ∅")}, והערימה ${c("H")} ריקה.`);
+  vis.add(s);
+  snap(4, `מסמנים את ${c(s)} כ-"visited".`);
+  addAll(s, 5, true);
+  while (vis.size < g.nodes.length) {
+    if (H.last < 0) { snap(6, `<b>הגרף לא קשיר:</b> הערימה ריקה, אבל הצמתים ${c(g.nodes.filter(v => !vis.has(v)).join(", "))} עדיין "not visited", ולכן אין עץ פורש.`); return S; }
+    snap(7, `${c("H.PopRoot")}: בשורש נמצאת ${c(ek(H.A[0]))} עם משקל ${c(H.A[0].w)}, ה${MX ? "כבדה" : "קלה"} ביותר בערימה.`, { root: true, pick: H.A[0] });
+    const e = pop();
+    if (vis.has(e.u) && vis.has(e.v)) {
+      snap(8, `שני הקצוות של ${c(ek(e))} כבר "visited", אז היא הייתה סוגרת מעגל. זורקים אותה וחוזרים להוציא את הבאה.`, { pick: e });
+      continue;
+    }
+    const x = vis.has(e.u) ? e.v : e.u;
+    T.push(e); total += e.w;
+    snap([9, 10], `מוסיפים את ${c(ek(e))} ל-${c("T")}. הצומת שהיה "not visited" בה הוא ${c("x = " + x)}.`, { j: x });
+    vis.add(x);
+    snap(11, `מסמנים את ${c(x)} כ-"visited".`, { j: x });
+    addAll(x, 12, false);
+  }
+  snap(13, `<b>כל הצמתים הם "visited".</b> העץ הפורש ה${MX ? "מקסימלי" : "מינימלי"} מכיל ${T.length} קשתות, והמשקל הכולל שלו הוא <b>${total}</b>.${H.last >= 0 ? ` נשארו בערימה ${H.last + 1 === 1 ? "קשת אחת" : H.last + 1 + " קשתות"} שכבר לא צריך.` : ""} כל קשת נכנסת לערימה ויוצאת ממנה לכל היותר פעם אחת, ולכן זמן הריצה הוא ${c("O(n + m lg m)")}.`);
+  return S;
+}
 
 /* ---------- 08: Dijkstra ---------- */
 const DIJ_NAIVE = ["Dijkstra(G=(V,E), s)", "  For each i ∈ V Do", "    Mark i as \"not visited\".", "    Set dist(i) = ∞ and father(i) = ⊥.", "  End For", "  Set dist(s) = 0.", "  While there exists a vertex \"not visited\" Do", "    Let i be a \"not visited\" vertex with minimum dist(i).", "    Mark i as \"visited\".", "    For each \"not visited\" j ∈ N(i) Do", "      If dist(i) + d(i,j) < dist(j) Then", "        dist(j) = dist(i) + d(i,j).", "        father(j) = i.", "      End If", "    End For", "  End While"];
